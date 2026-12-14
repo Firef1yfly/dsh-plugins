@@ -168,6 +168,16 @@ async function resolveConnectionId(dba, requested, session) {
   throw new Error(`当前会话选中了多个数据库，请用 connectionId 指定：${selected.map((id) => `${id} (${find(id)?.name ?? id})`).join(', ')}`)
 }
 
+/**
+ * 提醒模型去 db_list_connections 读手册：手册正文只在那里给出一次，看表清单 /
+ * 查表结构不再重复（一份手册上万字，每查一张表重复一遍极占上下文）。
+ * 模型只看得到 render 输出的 summary 文本，所以提示必须进 summary，字段只是给结构化调用方的。
+ */
+function notesHint(id) {
+  const notesHint = `连接 ${id} 有查数手册（人工维护的口径/陷阱），这里不重复——写 SQL 前先调用 db_list_connections 读取。`
+  return { notesHint, summaryTail: `\n\n${notesHint}` }
+}
+
 /** Build the model-facing tools. Every execute toggles the activity counter
  * so the composer status pill can blink while a database tool is running. */
 function buildToolDefinitions(dba) {
@@ -218,7 +228,8 @@ function buildToolDefinitions(dba) {
     },
     {
       name: 'db_describe_schema',
-      description: 'Inspect a database schema. Without `table`, lists every table and view with their comments, plus the connection\'s query handbook (查数手册: human-maintained domain rules like tenant filters and known pitfalls). '
+      description: 'Inspect a database schema. Without `table`, lists every table and view with their comments. '
+        + 'The connection\'s query handbook (查数手册: human-maintained domain rules like tenant filters and known pitfalls) is not repeated here — read it from db_list_connections. '
         + 'With `table`, returns that table\'s columns (type, nullability, default, primary key, comment) and row count. '
         + 'Use it before writing SQL so column names and types are correct. `keyword` narrows the listing by table name or comment.',
       parameters: {
@@ -257,15 +268,13 @@ function buildToolDefinitions(dba) {
             const label = `- ${row.schema ? `${row.schema}.` : ''}${row.name} (${row.type})`
             return row.comment ? `${label} — ${row.comment}` : label
           })
-          const notesBlock = schema.notes
-            ? `\n\n查数手册（人工维护的口径/陷阱，写 SQL 前先读）：\n${schema.notes}`
-            : ''
+          const hint = schema.hasNotes ? notesHint(id) : {}
           return {
-            summary: `连接 \`${id}\` 中共有 ${tables.length} 张表/视图${keyword ? `（按关键词 “${args.keyword.trim()}” 过滤）` : ''}：\n${list.join('\n') || '（空）'}${notesBlock}`,
+            summary: `连接 \`${id}\` 中共有 ${tables.length} 张表/视图${keyword ? `（按关键词 “${args.keyword.trim()}” 过滤）` : ''}：\n${list.join('\n') || '（空）'}${hint.summaryTail ?? ''}`,
             tables,
             // 工具输出必须是 lossless JSON:undefined 字段会让整个快照被拒
             // ("value is not lossless JSON"),只能按需展开,不能留 undefined。
-            ...(schema.notes ? { notes: schema.notes } : {}),
+            ...hint,
             ...(keyword ? { keyword } : {}),
           }
         }
@@ -274,14 +283,14 @@ function buildToolDefinitions(dba) {
           const comment = column.comment ? ` — ${column.comment}` : ''
           return `- ${column.name} ${column.type}${flags ? ` ${flags}` : ''}${comment}${column.defaultValue != null ? ` default ${column.defaultValue}` : ''}`
         })
-        const notesBlock = schema.notes ? `\n\n查数手册（人工维护的口径/陷阱）：\n${schema.notes}` : ''
+        const hint = schema.hasNotes ? notesHint(id) : {}
         return {
-          summary: `表 \`${schema.table}\`（${schema.rowCount} 行）的字段：\n${lines.join('\n')}${notesBlock}`,
+          summary: `表 \`${schema.table}\`（${schema.rowCount} 行）的字段：\n${lines.join('\n')}${hint.summaryTail ?? ''}`,
           table: schema.table,
           columns: schema.columns,
           primaryKey: schema.primaryKey,
           rowCount: schema.rowCount,
-          notes: schema.notes || '',
+          ...hint,
         }
       },
     },
@@ -290,7 +299,7 @@ function buildToolDefinitions(dba) {
       description: 'Run a READ-ONLY SQL query (SELECT / WITH / EXPLAIN / SHOW / PRAGMA) against a database selected for this conversation and return columns and rows. '
         + 'Only the conversation\'s selected databases are allowed. Writes are rejected; use db_execute for INSERT/UPDATE/DELETE/DDL. '
         + 'Aggregations (GROUP BY / counts) are safe to run directly — skip row-count pre-checks; when a grouping may exceed the default limit (per-day / per-category breakdowns), pass a higher limit on the first call instead of re-querying after truncation. '
-        + 'Use the exact table and column names returned by db_describe_schema, and respect its query handbook (查数手册) notes.',
+        + 'Use the exact table and column names returned by db_describe_schema, and respect the query handbook (查数手册) notes returned by db_list_connections.',
       parameters: {
         connectionId: { type: 'string', description: 'Connection id from db_list_connections. Optional when the conversation has exactly one selected database; only selected databases are allowed.' },
         sql: { type: 'string', required: true, description: 'One read-only SQL statement.' },

@@ -298,12 +298,18 @@ test('query handbook notes round-trip and stay out of the public projection', as
     assert.equal(cleared.notes, '')
     assert.equal((await dba.listConnections()).connections[0].hasNotes, false)
 
-    // schema 的列表与描述模式都带回手册，模型一次调用即可拿到口径知识。
+    // schema 的列表与描述模式都不再带手册正文（手册只随 db_list_connections 给出一次）；
+    // 有手册的连接留一句短提示，没有手册的连接连提示都没有。
     await dba.setNotes(demo.id, '查询必须带 tenant_id 过滤')
     const tables = await dba.schema(demo.id)
-    assert.equal(tables.notes, '查询必须带 tenant_id 过滤')
+    assert.equal(tables.notes, undefined)
+    assert.equal(tables.hasNotes, true)
     const described = await dba.schema(demo.id, 'users')
-    assert.equal(described.notes, '查询必须带 tenant_id 过滤')
+    assert.equal(described.notes, undefined)
+    assert.equal(described.hasNotes, true)
+    await dba.setNotes(demo.id, '')
+    assert.equal((await dba.schema(demo.id)).hasNotes, false)
+    assert.equal((await dba.schema(demo.id, 'users')).hasNotes, false)
 
     // 未精确命中的表名回退为包含匹配。
     const fuzzy = await dba.schema(demo.id, 'user')

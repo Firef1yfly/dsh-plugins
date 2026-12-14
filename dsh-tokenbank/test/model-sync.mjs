@@ -1,6 +1,6 @@
-// 点击模型选择器按需同步模型的冒烟:桩 React/document/fetch/remote,
-// 验证 ① 捕获阶段监听的注册与释放 ② 点击触发 status→gateway-models→credentials.set→settings.mutate
-// ③ 5 分钟节流 ④ 与已存 profile 一致时跳过 settings 写入 ⑤ 非模型触发器/未登录不动作 ⑥ revision 来自数组形 namespaces
+// 点击模型菜单「模型」行立即同步模型的冒烟:桩 React/document/fetch/remote,
+// 验证 ① 捕获阶段监听的注册与释放 ② 点「模型」行触发 status→gateway-models→credentials.set→settings.mutate
+// ③ 每次点击都查(不节流) ④ 与已存 profile 一致时跳过 settings 写入 ⑤ 一级触发器/其它行/未登录不动作 ⑥ revision 来自数组形 namespaces
 // ⑦ 会员模型标签(刷新后挂载即拉目录补标签,失败可重试;memberOnly 只进 <style> 的 ::after 规则,不进 provider profile;
 //    语言切换/目录变化会重写,dispose 移除)。
 import fs from 'node:fs'
@@ -93,7 +93,8 @@ out.apply(ctx)
 const tick = () => new Promise((r) => setImmediate(r))
 const drain = async () => { for (let i = 0; i < 12; i++) await tick() }
 const clickListener = () => listeners.find((l) => l.type === 'click' && l.capture === true)
-const fire = (ariaLabel) => clickListener().fn({ target: { closest: (sel) => (sel === 'button[aria-haspopup="menu"]' ? { getAttribute: () => ariaLabel } : null) } })
+// hit=false 模拟点击目标不在任何 menuitem 里(一级触发器/页面其它区域);rowText 是行内第一个 span 的文案
+const fire = (rowText, hit = true) => clickListener().fn({ target: { closest: (sel) => (hit && sel === 'button[role="menuitem"]' ? { querySelector: (s) => (s === 'span' ? { textContent: rowText } : null) } : null) } })
 
 /* 会员标签断言用的辅助:<style id="tb-member-tag-style"> 的文本应等于「选择器列表 + 声明块」 */
 const memberStyle = () => created.find((el) => el.tag === 'style' && el.id === 'tb-member-tag-style')
@@ -108,15 +109,15 @@ assert(memberStyle(), 'apply 应创建会员标签样式元素')
 assert.equal(memberStyle().parentNode, document.head, '会员标签样式应挂到 head')
 assert.equal(memberStyle().textContent, '', '拉到目录前标签样式应为空')
 
-/* 非模型触发器不动作 */
-fire('打开账号菜单')
+/* 非菜单项目标(一级触发器/页面其它区域)不动作 */
+fire('', false)
 await drain()
-assert.deepEqual(calls, [], '非模型选择器的 menu 按钮不应触发同步')
+assert.deepEqual(calls, [], 'menuitem 之外的点击不应触发同步')
 
 /* ⑤ 未登录(本地 tbStore.loggedIn 非 true):一个请求都不发 */
-fire('选择模型，当前 GLM-4')
+fire('模型')
 await drain()
-assert.deepEqual(calls, [], '未登录态点击模型选择器不应发出任何请求')
+assert.deepEqual(calls, [], '未登录态点「模型」行不应发出任何请求')
 // 模拟 ComposerEntry 挂载:status → tbStore.loggedIn = true;登录态下顺手拉一次目录补会员标签。
 // 第一次让 gateway-models 失败:标签保持为空,且允许下次挂载重试
 failGatewayOnce = true
@@ -137,44 +138,47 @@ assert.deepEqual(calls, ['status', 'status'], '已拉到目录后再次挂载不
 calls.length = 0
 
 /* ② 点击 → 完整链路;⑥ revision 取自数组里 ns=llm-pi-ai 的视图 */
-fire('选择模型，当前 GLM-4')
+fire('模型')
 await drain()
 assert.deepEqual(calls, [
   'status', 'gateway-models', 'credentials.set:TOKENBANK_API_KEY=key-1', 'settings.mutate:llm-pi-ai:providers/tokenbank@7',
-], '点击应触发 status→gateway-models→credentials.set→settings.mutate,且 expectedRevision=7')
+], '点「模型」行应触发 status→gateway-models→credentials.set→settings.mutate,且 expectedRevision=7')
 
 /* ⑦ 会员标签:memberOnly 只进 <style> 的 ::after 规则,不进 provider profile */
 assert.deepEqual(mutations.at(-1).models, [{ id: 'glm-4', input: ['text'] }, { id: 'glm-vip', input: ['text'] }], 'memberOnly 不得进入 provider profile')
 
-/* ③ 5 分钟节流:窗口内再点不动作 */
+/* ③ 其它行与一级触发器都不触发;「模型」行每次点击都立即查(不节流) */
 calls.length = 0
-now += 4 * 60 * 1000
-fire('Select model, current GLM-4')
+fire('推理等级')
 await drain()
-assert.deepEqual(calls, [], '距上次同步不足 5 分钟不应再请求')
+assert.deepEqual(calls, [], '点「推理等级」行不应触发同步')
+fire('', false)
+await drain()
+assert.deepEqual(calls, [], '一级触发器(打开根菜单)不应触发同步')
+
+fire('Model')
+await drain()
+assert.deepEqual(calls, ['status', 'gateway-models', 'credentials.set:TOKENBANK_API_KEY=key-1', 'settings.mutate:llm-pi-ai:providers/tokenbank@7'], '每次点「模型」行都立即查,不做节流')
 
 /* ④ 窗口过后再点,但已存 profile 与将写入的一致 → 不写 settings(credentials 仍写,读路径不回传明文无法 diff)
  * 已存 profile 含会员模型且不带 memberOnly:若 memberOnly 漏进 entries,比对必然不等,这里就会多出一次 settings.mutate */
-now += 2 * 60 * 1000
 storedProvider = { displayName: 'TokenBank', apiKeyEnv: 'TOKENBANK_API_KEY', api: 'openai-completions', baseURL: 'https://gw', models: [{ id: 'glm-4', input: ['text'] }, { id: 'glm-vip', input: ['text'] }] }
 calls.length = 0
-fire('Select model, current GLM-4')
+fire('模型')
 await drain()
 assert.deepEqual(calls, ['status', 'gateway-models', 'credentials.set:TOKENBANK_API_KEY=key-1'], 'profile 未变化时应跳过 settings.mutate')
 
 /* profile 变化(模型多了)→ 重新写入 */
-now += 10 * 60 * 1000
 storedProvider = { ...profile, models: [{ id: 'glm-4' }] }
 calls.length = 0
-fire('正在加载模型…')
+fire('模型')
 await drain()
 assert(calls.includes('settings.mutate:llm-pi-ai:providers/tokenbank@7'), '模型列表变化后应重新写入 provider')
 
 /* 服务端已登出但本地仍认为登录:status 无 accessKey → 不拉网关、不写 */
-now += 10 * 60 * 1000
 loggedIn = false
 calls.length = 0
-fire('Loading models…')
+fire('模型')
 await drain()
 assert.deepEqual(calls, ['status'], '服务端未登录时只查一次 status 即止')
 
@@ -185,19 +189,17 @@ memberLabel = 'Member'
 for (const fn of localeListeners) fn()
 assert.equal(memberStyle().textContent, memberRule('Member'), '界面语言切换后标签文案应重写')
 
-now += 10 * 60 * 1000
 loggedIn = true
 gatewayModels = [{ id: 'glm-4', input: ['text'] }, { id: 'glm-vip', input: ['text'], memberOnly: true }, { id: 'glm-vip-2', input: ['text'], memberOnly: true }]
 storedProvider = undefined
-fire('Select model, current GLM-4')
+fire('模型')
 await drain()
 assert.equal(memberStyle().textContent, memberRule('Member', 'glm-vip-2'), '多个会员模型共用一条规则,每个模型一个选择器')
 
 /* 目录里不再有会员模型(换了账号/分组调整)→ 样式清空 */
-now += 10 * 60 * 1000
 gatewayModels = [{ id: 'glm-4', input: ['text'] }]
 storedProvider = undefined
-fire('Loading models…')
+fire('Model')
 await drain()
 assert.equal(memberStyle().textContent, '', '目录里没有会员模型时标签样式应清空')
 

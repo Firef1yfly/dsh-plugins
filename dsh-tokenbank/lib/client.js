@@ -2903,10 +2903,10 @@ window.__ModuleLoader__.load({
         var me = await api('status').catch(function () { return null })
         if (me) tbStore.set({ loggedIn: Boolean(me.loggedIn), portalUrl: me.portalUrl })
         // 登录后仅此一处同步模型(原先 BalancePill/ComposerEntry 的登录跃迁同步已合并到这里);
-        // 成功后记录已同步,点击选择器的节流窗口从此刻起算
+        // 成功后记录数量基线,菜单里点「模型」行时的数量变化提示以此为准
         var res = await syncModelsFromGateway()
         if (res) {
-          modelSyncState.lastAt = Date.now(); modelSyncState.lastCount = res.count
+          modelSyncState.lastCount = res.count
           tbStore.set({ notify: { kind: 'success', title: pageT('modelLinked').replace('{n}', String(res.count)), detail: '' } })
         }
       } catch { /* 面板里会提示模型接入状态 */ }
@@ -2957,7 +2957,7 @@ window.__ModuleLoader__.load({
         var timer = setInterval(pull, 60000)
         return function () { stopped = true; clearInterval(timer) }
       }, [snap.authOpen])
-      // 模型目录不再后台轮询:点击宿主模型选择器时按需同步(见 apply 里的 onModelTriggerClick)
+      // 模型目录不再后台轮询:点模型菜单里的「模型」行进入列表时立即同步(见 apply 里的 onModelTriggerClick)
       var close = function () { tbStore.set({ authOpen: false, startRecharge: false }) }
       // 账户/登录弹窗按 Esc 关闭：登录弹窗没有关闭按钮。hook 必须放在下面的条件返回之前
       React.useEffect(function () {
@@ -3593,29 +3593,31 @@ window.__ModuleLoader__.load({
       return { count: list.length, changed: Boolean(res && res.changed), conflict: Boolean(res && res.conflict) }
     }
 
-    /* ── 点击宿主模型选择器 → 节流同步一次 ─────────────────────────────────
-     * 宿主 ModelDirectoryResolver 订阅 settings/document-updated 等事件后会
-     * catalog.refresh(),菜单打开期间列表会原地补齐,所以点击时拉最新即可取代
-     * 后台 30 分钟轮询。节流 5 分钟,避免反复开关选择器时每次都打网关。 */
-    var MODEL_TRIGGER_RE = /选择模型|Select model|加载模型|Loading models/
-    var MODEL_SYNC_MIN_INTERVAL_MS = 5 * 60 * 1000
-    var modelSyncState = { lastAt: 0, lastCount: null, inflight: false }
+    /* ── 点击模型菜单里的「模型」二级入口 → 立即同步一次 ───────────────────
+     * 一级触发器(打开根菜单)不同步;只有点根菜单里的「模型」行(进入模型列表)
+     * 才立即拉最新目录,每次点击都查,不做节流。宿主 ModelDirectoryResolver 订阅
+     * settings/document-updated 等事件后会 catalog.refresh(),已打开的列表会原地补齐。 */
+    var MODEL_ROW_RE = /^(模型|Model|モデル|modelo|Modèle|Modell|Модель|Modelo)$/
+    var modelSyncState = { lastCount: null, inflight: false }
 
     function onModelTriggerClick(ev) {
       try {
         var target = ev && ev.target
-        var el = target && typeof target.closest === 'function' ? target.closest('button[aria-haspopup="menu"]') : null
-        if (!el || !MODEL_TRIGGER_RE.test(el.getAttribute('aria-label') || '')) return
+        var el = target && typeof target.closest === 'function' ? target.closest('button[role="menuitem"]') : null
+        if (!el) return
+        // 只认模型菜单根面板里的「模型」行:第一个 span(cellLabel)文案精确匹配;
+        // 「推理等级」、团队协作等其它行,以及一级触发器本身都不触发
+        var labelSpan = el.querySelector('span')
+        var rowText = labelSpan ? (labelSpan.textContent || '').trim() : ''
+        if (!MODEL_ROW_RE.test(rowText)) return
         // 未登录态点击:一个请求都不发(本地登录态由各组件挂载/登录流程写入 tbStore)
         var snap = tbStore.get()
         if (!snap || !snap.loggedIn) return
-        var now = Date.now()
-        if (modelSyncState.inflight || (modelSyncState.lastAt && now - modelSyncState.lastAt < MODEL_SYNC_MIN_INTERVAL_MS)) return
+        if (modelSyncState.inflight) return // 上一笔查询在途时不再叠加
         modelSyncState.inflight = true
         syncModelsFromGateway().then(function (res) {
           modelSyncState.inflight = false
           if (!res) return // 未登录:不记时间,登录后首次点击照常同步
-          modelSyncState.lastAt = Date.now()
           var prev = modelSyncState.lastCount
           modelSyncState.lastCount = res.count
           // 静默刷新;仅模型数量变化时提示(首次由登录流程提示,这里 prev 为 null 不弹)
@@ -3847,8 +3849,9 @@ window.__ModuleLoader__.load({
         /* ── 模块②③④:选择器入口 + 弹层 + 设置页托管/状态 ── */
         runtimeCtx = ctx
 
-        // 点击宿主模型选择器(捕获阶段,先于 React 的 show())→ 节流同步一次最新模型目录;
-        // 宿主订阅 settings/document-updated 后会原地刷新已打开的菜单。dispose 时移除监听。
+        // 点击模型菜单根面板的「模型」行进入列表(捕获阶段)→ 立即同步一次最新模型目录;
+        // 一级触发器(打开根菜单)不同步。宿主订阅 settings/document-updated 后会原地刷新已打开的菜单。
+        // dispose 时移除监听。
         if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
           document.addEventListener('click', onModelTriggerClick, true)
           ctx.effect(function () {

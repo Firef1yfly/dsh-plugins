@@ -35,12 +35,37 @@ test('agent tools list, describe, query and execute', async () => {
     assert.match(listed.summary, /GMV/)
     assert.equal(listed.connections.length, 1)
 
+    // 手册只随列表调用给出一次：之后的看表清单 / 看表结构都不再重复正文，
+    // 只在返回里留一句指向 db_list_connections 的短提示。
+    // 手册的归属在工具描述里写清楚：列表工具带手册，看表工具指向它。
+    assert.match(list.description, /query handbook/)
+    assert.match(describe.description, /db_list_connections/)
+    // 描述里只说「手册去 db_list_connections 读」，不再承诺随本工具返回
+    assert.doesNotMatch(describe.description, /plus the connection's query handbook/)
+    assert.match(query.description, /notes returned by db_list_connections/)
     const tables = await describe.execute({})
     assert.match(tables.summary, /users/)
+    assert.doesNotMatch(tables.summary, /GMV/)
+    assert.equal(tables.notes, undefined)
+    assert.match(tables.notesHint, /db_list_connections/)
+    // 模型只看得到 summary：指向手册的短提示必须在 summary 里
+    assert.match(tables.summary, /有查数手册.*db_list_connections/)
+    assert.match(tables.summary, /db_list_connections 读取。$/)
 
     const columns = await describe.execute({ table: 'users' })
     assert.ok(columns.columns.some((column) => column.name === 'email'))
     assert.equal(columns.table, 'users')
+    assert.doesNotMatch(columns.summary, /GMV/)
+    assert.equal(columns.notes, undefined)
+    assert.match(columns.notesHint, /db_list_connections/)
+    assert.match(columns.summary, /有查数手册.*db_list_connections/)
+    assert.match(columns.summary, /db_list_connections 读取。$/)
+
+    // 没有手册的连接：不留任何提示
+    await dba.setNotes(demoId, '')
+    const plain = await describe.execute({})
+    assert.doesNotMatch(plain.summary, /查数手册/)
+    assert.equal(plain.notesHint, undefined)
 
     const result = await query.execute({ sql: 'SELECT name, city FROM users ORDER BY id LIMIT 3' })
     assert.equal(result.rows.length, 3)
@@ -276,9 +301,11 @@ test('notes and export actions flow through dispatch', async () => {
     assert.equal(exported.ok, true)
     assert.equal(exported.files.length, 1)
 
-    // describe 列表模式带回手册
+    // describe 列表模式不再带手册正文（手册只随 db_list_connections 给出一次）：
+    // HTTP 动作只回报 hasNotes，指向列表工具的短提示是工具层加的。
     const tables = await dispatch(dba, { action: 'tables', id })
-    assert.match(tables.notes, /统计/)
+    assert.equal(tables.notes, undefined)
+    assert.equal(tables.hasNotes, true)
   } finally {
     await dba.dispose()
     await rm(home, { recursive: true, force: true })

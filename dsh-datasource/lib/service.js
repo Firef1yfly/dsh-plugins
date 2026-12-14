@@ -54,6 +54,11 @@ function maxRowsCap(connection, globalMaxRows) {
   return Number.isInteger(n) && n > 0 ? n : globalMaxRows
 }
 
+/** True when the connection carries a non-blank query handbook (查数手册). */
+function notesPresent(connection) {
+  return typeof connection?.notes === 'string' && connection.notes.trim().length > 0
+}
+
 /** `YYYYMMDD-HHMMSS` suffix for export file names. */
 function exportTimestamp(now = new Date()) {
   const pad = (value) => String(value).padStart(2, '0')
@@ -423,8 +428,9 @@ export class DbaService {
     let result
     if (!table) {
       const tables = await adapter.listTables()
-      // 手册随表清单一起返回：模型一次列表调用就能拿到人工口径知识。
-      result = { connection: publicConnection(connection), tables, notes: connection.notes ?? '' }
+      // 手册正文只随 db_list_connections 给出一次（看一次表、查一张表都重复一遍太占上下文）；
+      // 这里只回报「有没有手册」，由工具层留一句指向 db_list_connections 的短提示。
+      result = { connection: publicConnection(connection), tables, hasNotes: notesPresent(connection) }
     } else {
       const name = String(table)
       try {
@@ -449,7 +455,7 @@ export class DbaService {
           throw new Error(`表名 "${name}" 未精确命中，候选：${candidates.join(', ')} / table "${name}" matched several tables: ${candidates.join(', ')}`)
         }
       }
-      if (connection.notes) result.notes = connection.notes
+      result.hasNotes = notesPresent(connection)
     }
     this.touchUsage(connection.id, options.sessionId, options.cwd)
     return result
