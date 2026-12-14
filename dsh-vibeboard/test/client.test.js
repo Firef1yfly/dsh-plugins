@@ -308,7 +308,7 @@ function setup(t, { respond = () => ({ ok: true }), theme = null, timers = fakeT
       register(ns, table) { locales.push({ ns, ...table }); return () => {} },
       bind() {
         // 报错横幅的文案给出带占位符的模板：client 自己会插值，这样能断言传进去的参数（行号）
-        const templates = { pageError: 'ERR<{error}>', pageErrorAt: 'AT<{line}>', downloadSaved: 'SAVED {path}', downloadFailed: 'FAILED {error}', queryParamMismatch: 'MISMATCH {names} / {dataset}', toolsNotRegistered: 'TOOLS <{error}>', insightFailed: 'insightFailed <{error}>', insightNote: 'insightNote <{time}>' }
+        const templates = { pageError: 'ERR<{error}>', vibeboardLoadFailed: 'LOADFAILED <{error}>', pageUnresponsive: 'UNRESPONSIVE <{reason}|{count}>', pageReloaded: 'RELOADED <{reason}|{count}>', pageErrorAt: 'AT<{line}>', downloadSaved: 'SAVED {path}', downloadFailed: 'FAILED {error}', queryParamMismatch: 'MISMATCH {names} / {dataset}', toolsNotRegistered: 'TOOLS <{error}>', insightFailed: 'insightFailed <{error}>', insightNote: 'insightNote <{time}>' }
         return (key, params) => templates[key] || (params ? key + ':' + Object.values(params).join(',') : key)
       },
     },
@@ -852,6 +852,138 @@ test('打开不查库、刷新才查：首次打开不带 force；点「刷新�
   assert.equal(opens().at(-1).body.knownHash, undefined, '新挂载的详情页重新拿页面')
 })
 
+test('看板页：页面一直不喊 ready 就自动重建 iframe；连续两次都不行换成带「重试」的失败态，重试重新打开', async (t) => {
+  const timers = fakeTimers()
+  const harness = setup(t, {
+    timers,
+    respond: (body) => (body.action === 'overview' ? OVERVIEW : body.action === 'vibeboard-open' ? OPENED : { ok: true }),
+  })
+  const Page = harness.registration('main').component
+  const render = () => mount(harness.renderer, Page)
+  const settle = async () => { render(); await flush(); render(); await flush() }
+  const frame = () => flatten(render()).find((node) => node.type === 'iframe')
+  const key = () => (frame() ? frame().props.key : null)
+  const notices = () => byClass(render(), 'dsc-banner-warn')
+  // 横幅里除了一句提示还有一个「重新加载页面」按钮，取文字时把按钮名去掉
+  const noticeText = () => (notices().length ? text(notices()[0]).slice(0, -'reloadPage'.length) : '')
+  const overlayText = () => text(byClass(render(), 'dsc-overlay-text')[0])
+  const opens = () => harness.calls.filter((call) => call.body.action === 'vibeboard-open')
+  render()
+  await settle()
+  byClass(render(), 'dsc-card')[0].props.onClick()
+  await settle()
+  assert.ok(frame() && frame().props.srcDoc, '页面已交给 iframe')
+  assert.equal(key(), 'frame-0')
+
+  // 文档加载完了运行时也没喊 ready（脚本没起来 / 渲染进程没接上）：load 之后只再给 2 秒
+  frame().props.onLoad()
+  timers.tick(1_999)
+  render()
+  assert.equal(key(), 'frame-0', '时限内不动它')
+  timers.tick(1)
+  render()
+  assert.equal(key(), 'frame-1', '超时没喊 ready：换一个 iframe（= 重新加载页面）')
+  assert.equal(noticeText(), 'RELOADED <pageUnresponsive.ready|1>', '提示卡在哪一步、重建了几次')
+
+  // 新 iframe 起没起来照样盯：这次没人碰 load，等满 6 秒
+  timers.tick(5_999)
+  render()
+  assert.equal(key(), 'frame-1')
+  timers.tick(1)
+  render()
+  assert.equal(key(), 'frame-2', '第二次自动重建')
+  assert.equal(noticeText(), 'RELOADED <pageUnresponsive.ready|2>')
+
+  // 到顶：不再重建，换成带「重试」的失败态并说明原因；之后不管过多久都停在这里
+  timers.tick(6_000)
+  render()
+  assert.equal(frame(), undefined, '到顶后不再重建 iframe')
+  assert.equal(overlayText(), 'LOADFAILED <UNRESPONSIVE <pageUnresponsive.ready|2>>')
+  assert.equal(notices().length, 0, '失败态不再挂自动重建的提示')
+  // （只拨 6 秒：别碰上定时刷新，它会重新取数）
+  timers.tick(6_000)
+  render()
+  assert.equal(frame(), undefined)
+  assert.equal(opens().length, 1, '自动重建不重新取页面，不发请求')
+
+  // 重试 = 重新打开：重新取页面与数据，iframe 回来，自动重建从 0 再数
+  byClass(render(), 'dsc-btn').find((node) => text(node) === 'retry').props.onClick()
+  await settle()
+  assert.equal(opens().length, 2, '重试重新打开')
+  assert.ok(frame() && frame().props.srcDoc, '页面重新交给 iframe')
+  assert.equal(overlayText(), '', '失败态撤掉')
+  timers.tick(6_000)
+  render()
+  assert.ok(frame(), '重试后自动重建重新计数，一次超时不会直接到顶')
+  assert.equal(key(), 'frame-3')
+  assert.equal(noticeText(), 'RELOADED <pageUnresponsive.ready|1>')
+})
+
+test('看板页：页面喊了 ready 却不回执数据，同样重建 iframe；回执过就重新计数；旧运行时（ready 不带 ack 标记）不等回执；提示里可以手动重载', async (t) => {
+  const timers = fakeTimers()
+  const harness = setup(t, {
+    timers,
+    respond: (body) => (body.action === 'overview' ? OVERVIEW : body.action === 'vibeboard-open' ? OPENED : { ok: true }),
+  })
+  const Page = harness.registration('main').component
+  const render = () => mount(harness.renderer, Page)
+  const settle = async () => { render(); await flush(); render(); await flush() }
+  const frame = () => flatten(render()).find((node) => node.type === 'iframe')
+  const key = () => frame().props.key
+  const notices = () => byClass(render(), 'dsc-banner-warn')
+  // 横幅里除了一句提示还有一个「重新加载页面」按钮，取文字时把按钮名去掉
+  const noticeText = () => (notices().length ? text(notices()[0]).slice(0, -'reloadPage'.length) : '')
+  const say = (extra) => harness.emit('message', { source: frame().contentWindow, data: { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready', ...extra } })
+  const ack = () => harness.emit('message', { source: frame().contentWindow, data: { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ack', queryId: null } })
+  const pushes = () => frame().contentWindow.posted.filter((message) => message.type === 'dsh-vibeboard:data').length
+  render()
+  await settle()
+  byClass(render(), 'dsc-card')[0].props.onClick()
+  await settle()
+
+  // 新运行时（ready 带 ack 标记）：数据推过去后等回执
+  say({ ack: true })
+  assert.equal(pushes(), 1, 'ready 后推数据')
+  timers.tick(4_999)
+  render()
+  assert.equal(key(), 'frame-0', '回执时限内不动它')
+  timers.tick(1)
+  render()
+  assert.equal(key(), 'frame-1', '推了数据 5 秒没回执：重建')
+  assert.equal(noticeText(), 'RELOADED <pageUnresponsive.ack|1>')
+
+  // 新页面 ready 并回执：这一轮健康，重新计数；提示留着（说明刚才发生过什么）
+  say({ ack: true })
+  ack()
+  assert.equal(pushes(), 2, '新页面 ready 后再推一次数据')
+  timers.tick(20_000)
+  render()
+  assert.equal(key(), 'frame-1', '回执过了就不再重建')
+  assert.equal(notices().length, 1)
+  say({ ack: true })
+  timers.tick(5_000)
+  render()
+  assert.equal(key(), 'frame-2')
+  assert.equal(noticeText(), 'RELOADED <pageUnresponsive.ack|1>', '回执过之后再来一次超时仍算第 1 次，而不是直接到顶')
+
+  // 旧运行时（ready 不带 ack 标记，比如宿主还没重载）：不等回执，免得每打开一次都误重建
+  say()
+  timers.tick(20_000)
+  render()
+  assert.equal(key(), 'frame-2', '旧运行时没有回执也不重建')
+
+  // 提示里的「重新加载页面」：手动重载不留提示
+  byClass(render(), 'dsc-btn').find((node) => text(node) === 'reloadPage').props.onClick()
+  render()
+  assert.equal(key(), 'frame-3', '手动重载换一个 iframe')
+  assert.equal(notices().length, 0, '手动重载不算「没响应」')
+  // 手动重载后的新页面 6 秒内没喊 ready：照样重建，计数从 1 开始
+  timers.tick(6_000)
+  render()
+  assert.equal(key(), 'frame-4')
+  assert.equal(noticeText(), 'RELOADED <pageUnresponsive.ready|1>')
+})
+
 test('详情页「数据时间」读的是服务端 ranAt（取数那一刻），不是面板打开的时刻', async (t) => {
   const ranAt = '2026-12-03T12:00:00.000Z'
   const harness = setup(t, {
@@ -1008,8 +1140,9 @@ test('看板页：数据推给页面 1.5 秒后请页面拍照；回传的缩略
   timers.tick(1499)
   assert.equal(previews().length, 0)
   timers.tick(1)
-  assert.equal(previews().length, 1, '数据推完 1.5 秒后发一次拍照请求')
-  assert.equal(timers.pending(), resting, '拍照是一次性的：拍完只剩常驻的定时器（总览轮询、定时刷新、主题轮询）')
+  assert.equal(previews().length, 1, '数据推完 1.5 秒发一次拍照请求')
+  // resting 里多算的那一个是等页面喊 ready 的看门狗：ready 到达时已经撤掉，所以拍完比当初少一个
+  assert.equal(timers.pending(), resting - 1, '拍照是一次性的：拍完只剩常驻的定时器（总览轮询、定时刷新、主题轮询）')
 
   // 页面回传：连同页面 hash 一起存；服务端存下之后刷新总览，卡片才有元信息
   shot()

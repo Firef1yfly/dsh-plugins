@@ -12,6 +12,7 @@ window.__ModuleLoader__.load({
     var PANEL = "vibeboard";
     var VIEW_STORAGE = "dsh-vibeboard:view";
     var READY_MESSAGE = "dsh-vibeboard:ready";
+    var ACK_MESSAGE = "dsh-vibeboard:ack";
     var ERROR_MESSAGE = "dsh-vibeboard:error";
     var PREVIEW_MESSAGE = "dsh-vibeboard:preview";
     var QUERY_MESSAGE = "dsh-vibeboard:query";
@@ -23,6 +24,12 @@ window.__ModuleLoader__.load({
     // 推完数据和主题后，等图表的入场动画走完再「拍照」；同一页面、同一主题在这个时限内不重复拍。
     var PREVIEW_DELAY = 1500;
     var PREVIEW_TTL = 5 * 60 * 1000;
+    // 页面看门狗：页面交给 iframe 后这么久还没喊 ready、iframe load 完这么久还没喊、推了数据这么久还没回执，都当这片页面没起来，重建 iframe。
+    // 等 ready 放得宽（桌面端可能要新起一个渲染进程）；自动重建的次数有上限，到顶就换成带「重试」的失败态，不无限转圈。
+    var READY_TIMEOUT_MS = 6000;
+    var LOAD_TIMEOUT_MS = 2000;
+    var ACK_TIMEOUT_MS = 5000;
+    var MAX_AUTO_RELOAD = 2;
     // 缩略图缓存：key = 看板:主题:拍摄时间。总览每 20 秒轮询一次，靠它避免反复取图。
     var previewCache = new Map();
 
@@ -75,6 +82,12 @@ window.__ModuleLoader__.load({
       settings: "设置",
       vibeboardLoadFailed: "看板打开失败：{error}",
       refreshFailed: "刷新失败：{error}",
+      retry: "重试",
+      reloadPage: "重新加载页面",
+      pageReloaded: "页面刚才没有响应（{reason}），已自动重新加载 {count} 次",
+      pageUnresponsive: "页面没有响应（{reason}），已自动重新加载 {count} 次仍未恢复",
+      "pageUnresponsive.ready": "页面脚本没有启动",
+      "pageUnresponsive.ack": "页面没有收到数据",
       pageError: "页面脚本报错：{error}",
       pageErrorAt: "（第 {line} 行）",
       dismiss: "关闭提示",
@@ -229,6 +242,12 @@ window.__ModuleLoader__.load({
       settings: "Settings",
       vibeboardLoadFailed: "Could not open the dashboard: {error}",
       refreshFailed: "Refresh failed: {error}",
+      retry: "Retry",
+      reloadPage: "Reload page",
+      pageReloaded: "The page stopped responding ({reason}) and was reloaded automatically {count} time(s)",
+      pageUnresponsive: "The page is not responding ({reason}); reloaded it {count} time(s) without recovery",
+      "pageUnresponsive.ready": "the page script never started",
+      "pageUnresponsive.ack": "the page never received its data",
       pageError: "Page script error: {error}",
       pageErrorAt: " (line {line})",
       dismiss: "Dismiss",
@@ -539,7 +558,8 @@ window.__ModuleLoader__.load({
 .dsc-viewactions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .dsc-stage{flex:1 1 auto;min-height:0;position:relative;background:var(--dsw-alias-bg-layer-1)}
 .dsc-stage iframe{display:block;width:100%;height:100%;border:0;background:#fff}
-.dsc-overlay-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}
+.dsc-overlay-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 24px;font-size:13px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1)}
+.dsc-overlay-text{max-width:72ch;line-height:1.6;text-align:center}
 .dsc-notices{position:static;flex:0 0 auto;padding:8px 14px 0}
 
 .dsc-overlay{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(18,20,26,.4);backdrop-filter:blur(3px);animation:dsc-fade .15s ease}
@@ -2281,12 +2301,79 @@ window.__ModuleLoader__.load({
       // ready：页面喊过 ready 才值得请它拍照（旧页面卸载、新页面没起来时请求会石沉大海）。
       // params：这次（以及上次）用的参数取值。初值是本机记住的——回来还是上次查的那一批。
       // kpiWaiter：正在等页面回 KPI 读数的那一次「AI 解读」（见 readKpis）。
-      var live = React.useRef({ hash: null, result: null, lastAt: 0, busy: false, lineOffsets: [], ready: false, params: readStoredParams(vibeboard.id), kpiWaiter: null }).current;
+      // acked：页面回过最近一次数据推送的回执；pageAcks：这份页面的运行时会不会回执（ready 时带 ack 标记才算会，旧运行时不等回执）；
+      // watchdog / ackTimer：等 ready、等回执的两个定时器；reloads：这一轮连续自动重建了几次。
+      var live = React.useRef({ hash: null, result: null, lastAt: 0, busy: false, lineOffsets: [], ready: false, acked: false, pageAcks: false, watchdog: 0, ackTimer: 0, reloads: 0, params: readStoredParams(vibeboard.id), kpiWaiter: null }).current;
       var themeRef = React.useRef(theme);
       themeRef.current = theme;
-      var pair = React.useState({ status: "loading", error: "", refreshError: "", refreshing: false, lastAt: 0, result: null, srcdoc: "", pageError: "", pageErrorAt: "", downloading: false, downloadError: "", savedPath: "", downloadStarted: false });
+      // frameKey：变了就换一个 iframe（= 重新加载页面）；pageNotice：自动重建过页面时挂一条提示（原因与次数），下次打开清掉。
+      var pair = React.useState({ status: "loading", error: "", refreshError: "", refreshing: false, lastAt: 0, result: null, srcdoc: "", pageError: "", pageErrorAt: "", pageNotice: "", frameKey: 0, downloading: false, downloadError: "", savedPath: "", downloadStarted: false });
       var view = pair[0];
       var patch = function (partial) { pair[1](function (prev) { return Object.assign({}, prev, partial); }); };
+
+      // 看门狗。页面是一篇 srcdoc 交给沙箱 iframe 的，起来没起来宿主本来无从得知：页面脚本没启动、起了又卡死、
+      // 渲染进程没接上，表现都是一片空白。所以每次换页面（srcdoc）后盯三件事——ready 到没到、load 后 ready 到没到、
+      // 数据推过去有没有回执；哪一件超时就把 iframe 重建一次（换 key），连续几次都不行就换成带「重试」的失败态，
+      // 并说明卡在哪一步。只依赖 ref 与 setState，所以各个回调都是稳定的，不进任何依赖数组。
+      var reloadFrame = React.useCallback(
+        function (reason) {
+          clearTimeout(live.watchdog);
+          clearTimeout(live.ackTimer);
+          // 手动重载不算「没响应」：重新计数、不留提示。
+          var manual = reason === "manual";
+          // 自动重建累加；手动重载只把计数清零（它自己是用户点的，不占自动重建的额度）。
+          live.reloads = manual ? 0 : live.reloads + 1;
+          var reasonText = t("pageUnresponsive." + (manual ? "ready" : reason));
+          if (!manual && live.reloads > MAX_AUTO_RELOAD) {
+            // 不再重建：留在失败态，等用户点「重试」（重新打开 = 重新取页面、重新计数）。
+            live.reloads = 0;
+            patch({ status: "error", refreshing: false, pageNotice: "", error: t("pageUnresponsive", { reason: reasonText, count: MAX_AUTO_RELOAD }) });
+            return;
+          }
+          live.ready = false;
+          live.acked = false;
+          pair[1](function (prev) {
+            return Object.assign({}, prev, { frameKey: prev.frameKey + 1, pageNotice: manual ? "" : t("pageReloaded", { reason: reasonText, count: live.reloads }) });
+          });
+          watch.current.arm();
+        },
+        []
+      );
+      var watch = React.useRef(null);
+      if (!watch.current) watch.current = {};
+      // 换了页面（srcdoc）：等页面喊 ready。
+      watch.current.arm = function () {
+        clearTimeout(live.watchdog);
+        clearTimeout(live.ackTimer);
+        live.acked = false;
+        if (!aliveRef.current) return; // 面板已经卸载（请求回来前用户切走了）
+        live.watchdog = setTimeout(function () {
+          if (!live.ready) reloadFrame("ready");
+        }, READY_TIMEOUT_MS);
+      };
+      // iframe load：正常情况下 ready 早就到了（运行时在 <head> 里）；文档加载完还没到，就再给一小会儿。
+      watch.current.loaded = function () {
+        if (!live.result || live.ready) return;
+        clearTimeout(live.watchdog);
+        live.watchdog = setTimeout(function () {
+          if (!live.ready) reloadFrame("ready");
+        }, LOAD_TIMEOUT_MS);
+      };
+      // 推了数据：等页面回执（回执在运行时里、通知页面监听器之前发出，页面自己的脚本再慢也不拖延）。
+      watch.current.expectAck = function () {
+        if (!live.ready || !live.pageAcks) return;
+        clearTimeout(live.ackTimer);
+        live.acked = false;
+        live.ackTimer = setTimeout(function () {
+          if (!live.acked) reloadFrame("ack");
+        }, ACK_TIMEOUT_MS);
+      };
+      React.useEffect(function () {
+        return function () {
+          clearTimeout(live.watchdog);
+          clearTimeout(live.ackTimer);
+        };
+      }, []);
       // 就地改名：null = 没在编辑；否则 { vibeboardId, value, saving }。切换到别的看板时视为没在编辑。
       var renamePair = React.useState(null);
       var renaming = renamePair[0] && renamePair[0].vibeboardId === vibeboard.id ? renamePair[0] : null;
@@ -2403,12 +2490,13 @@ window.__ModuleLoader__.load({
             // 页面发起的查询带上它的 id，运行时用它兑现那次 DSH_VIBEBOARD.query 返回的 Promise。
             queryId: queryId,
             // 与页面初始载荷里的 meta 同构（SKILL.md 契约）：dataset 是对象而不是名字，不然页面读 meta.dataset.name 会得到 undefined。
-            meta: {
-              vibeboardId: vibeboard.id,
-              name: vibeboard.name,
-              dataset: dataset ? { id: dataset.id, name: dataset.name, queries: dataset.queries.map(function (item) { return item.key; }) } : null,
-            },
+              meta: {
+                vibeboardId: vibeboard.id,
+                name: vibeboard.name,
+                dataset: dataset ? { id: dataset.id, name: dataset.name, queries: dataset.queries.map(function (item) { return item.key; }) } : null,
+              },
           });
+          watch.current.expectAck();
           schedulePreview();
         },
         // 依赖只用原始值：入口每 20 秒轮询一次总览，dataset 每次都是新对象；拿对象当依赖会让下游的 refresh、定时器跟着每 20 秒重建，30 秒的定时刷新永远等不到。
@@ -2422,7 +2510,10 @@ window.__ModuleLoader__.load({
         function (options) {
           var skipParams = options && options.skipParams === true;
           live.busy = true;
-          patch({ status: "loading", error: "", refreshing: true, pageError: "", pageErrorAt: "" });
+          clearTimeout(live.watchdog);
+          clearTimeout(live.ackTimer);
+          // 重新打开 = 新的一轮：上一轮自动重建留下的提示一并清掉。
+          patch({ status: "loading", error: "", refreshing: true, pageError: "", pageErrorAt: "", pageNotice: "" });
           // 打开不带 force：这个取数脚本这次进程里跑过就用缓存，不查库（要新数据点「刷新」或等定时刷新）。
           // 带上本机记住的参数取值：回来还是上次查的那一批。
           var request = { action: "vibeboard-open", id: vibeboard.id, theme: themeRef.current.theme, themeMode: themeRef.current.themeMode };
@@ -2434,10 +2525,14 @@ window.__ModuleLoader__.load({
               live.hash = result.html.hash;
               live.params = rememberableParams(result.params);
               writeStoredParams(vibeboard.id, live.params);
-              if (result.srcdoc) live.ready = false; // 换了新页面：等它再喊一次 ready
+              if (result.srcdoc) {
+                live.ready = false; // 换了新页面：等它再喊一次 ready
+                live.reloads = 0; // 自动重建从这次换页面重新数
+                watch.current.arm();
+              }
               if (result.lineOffsets) live.lineOffsets = result.lineOffsets;
               live.busy = false;
-              patch({ status: "ready", refreshing: false, lastAt: live.lastAt, result: result, srcdoc: result.srcdoc || "" });
+              patch({ status: "ready", refreshing: false, lastAt: live.lastAt, result: result, srcdoc: result.srcdoc || "", pageNotice: "" });
             })
             .catch(function (error) {
               live.busy = false;
@@ -2471,10 +2566,14 @@ window.__ModuleLoader__.load({
               live.hash = result.html.hash;
               live.params = rememberableParams(result.params);
               writeStoredParams(vibeboard.id, live.params);
-              if (result.srcdoc) live.ready = false; // 换了新页面：等它再喊一次 ready
+              if (result.srcdoc) {
+                live.ready = false; // 换了新页面：等它再喊一次 ready
+                live.reloads = 0;
+                watch.current.arm();
+              }
               if (result.lineOffsets) live.lineOffsets = result.lineOffsets;
               // 页面文件没变：不重载 iframe，只把新数据推给页面；变了：换 srcdoc，iframe load 后再推。
-              patch(result.srcdoc ? { srcdoc: result.srcdoc, refreshing: false, lastAt: live.lastAt, result: result, pageError: "", pageErrorAt: "" } : { refreshing: false, lastAt: live.lastAt, result: result });
+              patch(result.srcdoc ? { srcdoc: result.srcdoc, refreshing: false, lastAt: live.lastAt, result: result, pageError: "", pageErrorAt: "", pageNotice: "" } : { refreshing: false, lastAt: live.lastAt, result: result });
               if (!result.srcdoc) pushData(queryId);
             })
             .catch(function (error) {
@@ -2546,8 +2645,16 @@ window.__ModuleLoader__.load({
             if (!event.data) return;
             if (event.data.type === READY_MESSAGE) {
               live.ready = true;
+              clearTimeout(live.watchdog);
+              // 新运行时会回执数据推送（ready 带 ack 标记）；旧运行时不等回执。
+              live.pageAcks = event.data.ack === true;
               pushData();
               pushTheme();
+            } else if (event.data.type === ACK_MESSAGE) {
+              // 页面收到了数据：这一轮是健康的，自动重建重新计数。
+              live.acked = true;
+              live.reloads = 0;
+              clearTimeout(live.ackTimer);
             } else if (event.data.type === ERROR_MESSAGE) {
               // 页面脚本报错：沙箱 iframe 是不透明源，控制台日志也看不到，只能靠页面里的运行时转报。
               patch({
@@ -2686,6 +2793,13 @@ window.__ModuleLoader__.load({
             t("pageError", { error: view.pageError }) + (view.pageErrorAt ? t("pageErrorAt", { line: view.pageErrorAt }) : "")
           ))
           : null,
+        // 页面刚才没起来、面板自己重建过：说出来卡在哪一步，顺手给一个手动重载的入口。
+        view.pageNotice
+          ? h("div", { className: "dsc-notices" }, h(Banner, { tone: "warn", onDismiss: function () { patch({ pageNotice: "" }); } },
+            view.pageNotice,
+            h(Button, { variant: "outline", size: "sm", onClick: function () { reloadFrame("manual"); } }, t("reloadPage"))
+          ))
+          : null,
         (view.result && view.result.errors && view.result.errors.length) || (dataset === null && vibeboard.datasetId)
           ? h("div", { className: "dsc-notices" },
               dataset === null && vibeboard.datasetId ? h(Banner, { tone: "warn" }, t("datasetMissing")) : null,
@@ -2700,8 +2814,14 @@ window.__ModuleLoader__.load({
           "div",
           { className: "dsc-stage" },
           view.status === "error"
-            ? h("div", { className: "dsc-overlay-center" }, h(WarningIcon, { size: 18 }), t("vibeboardLoadFailed", { error: view.error }))
+            ? h("div", { className: "dsc-overlay-center" },
+                h(WarningIcon, { size: 18 }),
+                h("span", { className: "dsc-overlay-text" }, t("vibeboardLoadFailed", { error: view.error })),
+                // 失败态不能是死胡同：重试就是重新打开（重新取页面与数据）。
+                h(Button, { variant: "outline", size: "sm", onClick: open }, t("retry")))
             : h("iframe", {
+                // key 变了 React 就换一个新 iframe（= 重新加载页面），看门狗靠它自动重建。
+                key: "frame-" + view.frameKey,
                 ref: frameRef,
                 title: t("iframeTitle", { name: vibeboard.name }),
                 className: "dsc-frame-el",
@@ -2710,6 +2830,7 @@ window.__ModuleLoader__.load({
                 onLoad: function () {
                   pushData();
                   pushTheme();
+                  watch.current.loaded();
                 },
               }),
           view.status === "loading" ? h("div", { className: "dsc-overlay-center" }, h(Spinner), t("loading")) : null

@@ -997,6 +997,8 @@ export function vibeboardRuntime(init) {
         cb(first, second)
       } catch (error) {
         console.error('[dsh-vibeboard] listener failed', error)
+        // 页面的 onData / onTheme 回调抛错同样只会留下一片空白：转报给宿主面板，让横幅说出来是哪一句。
+        reportError('页面数据处理出错 / render failed: ' + ((error && error.message) || error), error && error.name, 0, 0)
       }
     })
   }
@@ -1231,7 +1233,21 @@ export function vibeboardRuntime(init) {
     if (event.source !== window.parent) return
     var message = event.data
     if (!message || typeof message !== 'object') return
-    if (message.type === 'dsh-vibeboard:data') applyData(message)
+    if (message.type === 'dsh-vibeboard:data') {
+      // 先回执、再通知页面：宿主面板靠回执确认「数据送到了」，不等页面自己的监听器跑完。
+      // 回执顺带报上视口尺寸，面板排查空白时看得到页面当时是不是 0×0。
+      try {
+        window.parent.postMessage({
+          source: 'dsh-vibeboard',
+          type: 'dsh-vibeboard:ack',
+          queryId: message.queryId == null ? null : message.queryId,
+          viewport: viewportSize(),
+        }, '*')
+      } catch (error) {
+        // 页面被单独打开时没有父窗口可通知
+      }
+      applyData(message)
+    }
     else if (message.type === 'dsh-vibeboard:theme') {
       applyTheme(message.theme, message.themeMode)
       emit(themeListeners, theme, themeMode)
@@ -1256,9 +1272,15 @@ export function vibeboardRuntime(init) {
       }
     }
   })
+  // 就绪通报：ack = 这份运行时会回执数据（面板据此决定要不要等回执）；viewport = 起稿时的视口尺寸，排查空白时看得到页面是不是 0×0。
+  function viewportSize() {
+    var width = Number(window.innerWidth)
+    var height = Number(window.innerHeight)
+    return { width: width > 0 ? Math.round(width) : 0, height: height > 0 ? Math.round(height) : 0 }
+  }
   applyTheme(theme, themeMode)
   try {
-    window.parent.postMessage({ source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready' }, '*')
+    window.parent.postMessage({ source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready', ack: true, viewport: viewportSize() }, '*')
   } catch (error) {
     // 页面被单独打开（不在 iframe 里）时没有父窗口可通知
   }

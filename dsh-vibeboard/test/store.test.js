@@ -41,6 +41,8 @@ import {
 } from '../lib/store.js'
 
 const PAGE = '<!doctype html><html><head><meta charset="utf-8"><title>看板</title></head><body>hi</body></html>'
+/** 运行时的就绪通报：带 ack 能力标记（面板据此等回执）与视口尺寸（桩里没有尺寸就是 0×0）。 */
+const READY = { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready', ack: true, viewport: { width: 0, height: 0 } }
 
 async function workspace() {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-vibeboard-'))
@@ -347,7 +349,8 @@ test('vibeboardRuntime：注册即回调，只听父窗口消息，主题写到 
   assert.deepEqual(themes[themes.length - 1], ['y', 'light'])
   assert.deepEqual(fake.root.style.props, { '--dsw-alias-bg-base': '#111', '--x': 'y' })
 
-  assert.deepEqual(fake.posted, [{ source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready' }])
+  // 页面只往外面发过：就绪通报 + 那一次数据推送的回执（主题消息不回执，别处来源的消息更不理）
+  assert.deepEqual(fake.posted, [READY, { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ack', queryId: null, viewport: { width: 0, height: 0 } }])
   off()
   fake.post({ type: 'dsh-vibeboard:data', data: { sales: { rows: [9] } } })
   assert.equal(seen.length, 5, '取消后只剩第一个监听器在回调')
@@ -362,7 +365,7 @@ test('vibeboardRuntime：页面脚本报错转报给宿主面板，同一条 2 �
   const fake = fakeBrowser()
   t.after(installBrowser(fake))
   vibeboardRuntime({ data: {}, theme: {}, themeMode: 'light', assets: ASSETS })
-  assert.deepEqual(fake.posted, [{ source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready' }], '没出错就不报')
+  assert.deepEqual(fake.posted, [READY], '没出错就只有一条就绪通报')
 
   // 语法错误：浏览器派发的 error 事件没有 error 对象，只有消息与行列
   fake.emit('error', { message: 'Unexpected token )', lineno: 315, colno: 90 })
@@ -393,6 +396,51 @@ test('vibeboardRuntime：页面脚本报错转报给宿主面板，同一条 2 �
     throw new Error('no parent')
   }
   assert.doesNotThrow(() => fake.emit('error', { message: 'later' }))
+})
+
+test('vibeboardRuntime：收到数据先回执再通知页面；页面的监听器抛错转报给宿主面板', (t) => {
+  const fake = fakeBrowser()
+  fake.window.innerWidth = 997.6
+  fake.window.innerHeight = 515.2
+  t.after(installBrowser(fake))
+  vibeboardRuntime({ data: {}, theme: {}, themeMode: 'light', assets: ASSETS })
+  const api = fake.window.DSH_VIBEBOARD
+
+  // 监听器先登记：第一个正常收数据，第二个抛错——抛错的那个不能把后面的监听器也带走，更不能无声无息。
+  const seen = []
+  api.onData((data) => seen.push(['first', data.sales.rows.length]))
+  api.onData(() => {
+    throw new TypeError("Cannot read properties of undefined (reading 'rows')")
+  })
+  api.onData((data) => seen.push(['third', data.sales.rows.length]))
+  const postedBefore = fake.posted.length
+  fake.post({ type: 'dsh-vibeboard:data', data: { sales: { rows: [1, 2] } }, params: {}, meta: {}, errors: [], ranAt: 'T1', elapsedMs: 3 })
+
+  // 回执紧跟在推送之后（面板等的就是它），带视口尺寸；页面发起的查询回复回执时带回 queryId
+  assert.deepEqual(fake.posted[postedBefore], { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ack', queryId: null, viewport: { width: 998, height: 515 } }, '先回执')
+  assert.deepEqual(seen, [['first', 2], ['third', 2]], '抛错的监听器不影响其它监听器')
+  const reported = fake.posted[postedBefore + 1]
+  assert.equal(reported.type, 'dsh-vibeboard:error')
+  assert.equal(reported.message, "页面数据处理出错 / render failed: Cannot read properties of undefined (reading 'rows')")
+  assert.equal(reported.name, 'TypeError')
+  assert.equal(reported.line, 0)
+
+  // 回执在监听器之前发出：监听器抛错也照样有回执
+  fake.post({ type: 'dsh-vibeboard:data', queryId: 7, data: { sales: { rows: [9] } }, errors: [], ranAt: 'T2', elapsedMs: 1 })
+  assert.deepEqual(fake.posted.at(-1), { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ack', queryId: 7, viewport: { width: 998, height: 515 } }, '回执带 queryId')
+
+  // 不是父窗口发来的消息：不回执、不改数据
+  const count = fake.posted.length
+  fake.post({ type: 'dsh-vibeboard:data', data: { hacked: {} } }, {})
+  assert.equal(fake.posted.length, count, '别处的消息不理')
+  assert.equal(api.data.sales.rows.length, 1, '数据没被改')
+
+  // 没有可通知的父窗口（页面被单独打开）：回执发不出去也不能把数据通知绊倒
+  fake.window.parent.postMessage = () => {
+    throw new Error('no parent')
+  }
+  assert.doesNotThrow(() => fake.post({ type: 'dsh-vibeboard:data', data: { sales: { rows: [5] } }, errors: [], ranAt: 'T3', elapsedMs: 1 }))
+  assert.equal(api.data.sales.rows[0], 5)
 })
 
 test('buildRuntimeScripts 序列化后仍是合法脚本，且数据里的 </script> 不会提前闭合', async () => {
@@ -672,7 +720,7 @@ test('vibeboardRuntime：收到拍照请求才采集图表小图与 KPI 文字�
   }
   globalThis.document.querySelectorAll = (selector) => (selector === '[_echarts_instance_]' ? nodes : kpiNodes)
   vibeboardRuntime({ data: {}, theme: {}, themeMode: 'light', assets: ASSETS })
-  assert.deepEqual(fake.posted, [{ source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready' }], '没人要就不拍')
+  assert.deepEqual(fake.posted, [READY], '没人要就不拍')
 
   fake.post({ source: 'dsh-vibeboard', type: 'dsh-vibeboard:preview' })
   const message = fake.posted.at(-1)
@@ -913,7 +961,7 @@ test('vibeboardRuntime：页面用 DSH_VIBEBOARD.query 传参数取值重新取�
 
   const pending = api.query({ skus: 'B1, B2', day: '2026-12-04' })
   assert.deepEqual(fake.posted, [
-    { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready' },
+    READY,
     { source: 'dsh-vibeboard', type: 'dsh-vibeboard:query', id: 1, params: { skus: 'B1, B2', day: '2026-12-04' } },
   ], '查询请求发给父窗口，带递增的 id')
   fake.post({ type: 'dsh-vibeboard:data', queryId: 1, data: { sales: { rows: [2, 3] } }, errors: [], ranAt: 'T1', elapsedMs: 5, params: { skus: ['B1', 'B2'], day: '2026-12-04' } })
