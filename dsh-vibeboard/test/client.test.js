@@ -1143,6 +1143,17 @@ test('看板页：数据推给页面 1.5 秒后请页面拍照；回传的缩略
   assert.equal(previews().length, 1, '数据推完 1.5 秒发一次拍照请求')
   // resting 里多算的那一个是等页面喊 ready 的看门狗：ready 到达时已经撤掉，所以拍完比当初少一个
   assert.equal(timers.pending(), resting - 1, '拍照是一次性的：拍完只剩常驻的定时器（总览轮询、定时刷新、主题轮询）')
+  const sayReadyAgain = () => harness.emit('message', { source: frame.contentWindow, data: { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready' } })
+  // 面板这次挂载后的第一次 ready：主动请页面重画一遍（页面在后台时可能「活着却不画」，看门狗发现不了）。
+  // 两帧之后才发，所以拍照之后才轮到它；重画不推数据，也不触发拍照。
+  const repaints = () => frame.contentWindow.posted.filter((message) => message.type === 'dsh-vibeboard:repaint').length
+  // 这一段前面已经 tick 过 1.5 秒（等拍照），两帧早就过了：重画已经发出去
+  assert.equal(repaints(), 1, '页面 ready 后请它重画一次')
+  assert.equal(previews().length, 1, '重画不推数据，不另触发拍照')
+  sayReadyAgain()
+  timers.tick(64)
+  mount(renderer, Page)
+  assert.equal(repaints(), 1, '同一次挂载里页面再喊 ready（比如看门狗重建过）不再重画')
 
   // 页面回传：连同页面 hash 一起存；服务端存下之后刷新总览，卡片才有元信息
   shot()
@@ -1178,7 +1189,11 @@ test('看板页：数据推给页面 1.5 秒后请页面拍照；回传的缩略
   mount(reopened.renderer, Page2)
   await flush()
   const frame2 = flatten(mount(reopened.renderer, Page2)).find((node) => node.type === 'iframe')
+  // 新挂载的实例：页面 ready 后照样重画一次
+  const repaints2 = () => frame2.contentWindow.posted.filter((message) => message.type === 'dsh-vibeboard:repaint').length
   reopened.emit('message', { source: frame2.contentWindow, data: { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready' } })
+  reopened.timers.tick(64)
+  assert.equal(repaints2(), 1, '切回面板（新实例）后页面 ready：重画一次')
   mount(reopened.renderer, Page2)
   reopened.timers.tick(1500)
   reopened.emit('message', { source: frame2.contentWindow, data: { source: 'dsh-vibeboard', type: 'dsh-vibeboard:preview', charts: [], kpis: [] } })

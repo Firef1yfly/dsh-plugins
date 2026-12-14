@@ -1251,6 +1251,16 @@ export function vibeboardRuntime(init) {
     else if (message.type === 'dsh-vibeboard:theme') {
       applyTheme(message.theme, message.themeMode)
       emit(themeListeners, theme, themeMode)
+    } else if (message.type === 'dsh-vibeboard:repaint') {
+      // 宿主面板切回来时发的：页面在后台时合成层可能丢了（数据在、DOM 在，屏幕上不画），
+      // 而看门狗发现不了——页面是「活着」的。让页面按当前数据重画一遍：主题回调是页面约定的重绘入口，
+      // 兜底再派发一次 resize（SKILL 里让图表监听 resize 调 resize()）。
+      emit(themeListeners, theme, themeMode)
+      try {
+        window.dispatchEvent(new Event('resize'))
+      } catch (error) {
+        // 某些嵌入环境不允许构造事件
+      }
     } else if (message.type === 'dsh-vibeboard:preview') {
       var preview
       try {

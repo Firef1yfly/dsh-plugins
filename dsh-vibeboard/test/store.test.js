@@ -348,9 +348,26 @@ test('vibeboardRuntime：注册即回调，只听父窗口消息，主题写到 
   assert.equal(fake.root.style.colorScheme, 'light')
   assert.deepEqual(themes[themes.length - 1], ['y', 'light'])
   assert.deepEqual(fake.root.style.props, { '--dsw-alias-bg-base': '#111', '--x': 'y' })
+  assert.equal(api.theme['--x'], 'y')
 
   // 页面只往外面发过：就绪通报 + 那一次数据推送的回执（主题消息不回执，别处来源的消息更不理）
   assert.deepEqual(fake.posted, [READY, { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ack', queryId: null, viewport: { width: 0, height: 0 } }])
+  // 宿主切回面板时请页面重画：主题回调是页面约定的重绘入口（图表在它里面重读颜色），外加一次 resize；
+  // 不推数据、不回执、不改主题——只是让「活着却不画」的页面把当前这一份重画出来。
+  var dispatched = []
+  fake.window.Event = class { constructor(type) { this.type = type } }
+  fake.window.dispatchEvent = (event) => dispatched.push(event.type)
+  const themesBefore = themes.length
+  fake.post({ type: 'dsh-vibeboard:repaint' })
+  assert.equal(themes.length, themesBefore + 1, '重画走一遍主题回调')
+  assert.deepEqual(themes[themes.length - 1], ['y', 'light'], '主题原样，页面按当前颜色重画')
+  assert.deepEqual(dispatched, ['resize'], '再派发一次 resize，监听它的图表会重量尺寸')
+  assert.equal(fake.posted.length, 2, '重画不推数据也不回执')
+  // 页面的主题回调里抛错：和切主题时一样转报给宿主面板（重画本身照常完成）
+  api.onTheme(() => { throw new Error('重画炸了') })
+  fake.post({ type: 'dsh-vibeboard:repaint' })
+  assert.equal(fake.posted.at(-1).type, 'dsh-vibeboard:error', '主题回调抛错转报给面板')
+  assert.equal(fake.posted.at(-1).message.includes('重画炸了'), true)
   off()
   fake.post({ type: 'dsh-vibeboard:data', data: { sales: { rows: [9] } } })
   assert.equal(seen.length, 5, '取消后只剩第一个监听器在回调')

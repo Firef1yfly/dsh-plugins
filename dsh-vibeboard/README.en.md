@@ -53,6 +53,7 @@ Restart DSH and「数据看板」appears in the sidebar. Then:
 
 - A card's thumbnail is produced the first time you **open** that dashboard; one snapshot per theme, so it looks best after you've opened it in both light and dark mode.
 - Opening a dashboard never queries the database: the data stays as of the last「刷新」(that's the「数据时间」under the title). Results live in memory, so the first open after restarting DeepSeek Harness fetches fresh data.
+- Leave for another session and come back: the page reloads on the last fetched data (no query), and once it is ready the panel asks it to repaint — a page that was in the background sometimes stays alive but stops drawing. If it is still blank after that, send me the dashboard name and the steps.
 - Pick the refresh schedule in the drop-down at the top of the detail page;「手动刷新」means unscheduled. Scheduled refresh only runs while you stay on that dashboard's detail page — it stops when you leave and does not catch up when you come back.
 - Edited the page file and see no change? Click「刷新」. When the page itself hasn't changed, only the data is updated — no full reload.
 - The conditions a page queries with are remembered per dashboard: next open,「刷新」, scheduled refresh and「下载」all reuse the last set you used.

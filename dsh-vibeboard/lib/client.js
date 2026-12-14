@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
     var VIEW_STORAGE = "dsh-vibeboard:view";
     var READY_MESSAGE = "dsh-vibeboard:ready";
     var ACK_MESSAGE = "dsh-vibeboard:ack";
+    var REPAINT_MESSAGE = "dsh-vibeboard:repaint";
     var ERROR_MESSAGE = "dsh-vibeboard:error";
     var PREVIEW_MESSAGE = "dsh-vibeboard:preview";
     var QUERY_MESSAGE = "dsh-vibeboard:query";
@@ -2374,6 +2375,15 @@ window.__ModuleLoader__.load({
           clearTimeout(live.ackTimer);
         };
       }, []);
+      // 切回面板时主动重绘一次。面板卸载（切到别的会话）再挂回来，iframe 是全新的元素、页面会重新装；
+      // 但窗口在后台、或合成层没接上时，页面可能「活着却不画」——数据在、DOM 在、ready 和回执都正常，
+      // 看门狗看不出来。所以页面 ready 之后的头两帧各请它重画一遍（运行时按主题回调 + resize 重画），
+      // 成本是一次重渲染，不查库、不重建 iframe。
+      var repaintOnReady = React.useRef(false);
+      React.useEffect(function () {
+        repaintOnReady.current = true;
+        return function () { repaintOnReady.current = false; };
+      }, []);
       // 就地改名：null = 没在编辑；否则 { vibeboardId, value, saving }。切换到别的看板时视为没在编辑。
       var renamePair = React.useState(null);
       var renaming = renamePair[0] && renamePair[0].vibeboardId === vibeboard.id ? renamePair[0] : null;
@@ -2650,6 +2660,16 @@ window.__ModuleLoader__.load({
               live.pageAcks = event.data.ack === true;
               pushData();
               pushTheme();
+              // 面板这次挂载期间第一次 ready：页面刚装好，主动请它重画一遍（见 repaintOnReady）。
+              if (repaintOnReady.current) {
+                repaintOnReady.current = false;
+                var later = typeof requestAnimationFrame === "function" ? requestAnimationFrame : function (fn) { setTimeout(fn, 16); };
+                later(function () {
+                  later(function () {
+                    if (aliveRef.current) postToFrame(frameRef.current, { type: REPAINT_MESSAGE });
+                  });
+                });
+              }
             } else if (event.data.type === ACK_MESSAGE) {
               // 页面收到了数据：这一轮是健康的，自动重建重新计数。
               live.acked = true;
