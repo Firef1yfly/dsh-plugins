@@ -1,7 +1,7 @@
 {
   "name": "dsh-skillpie",
-  "version": "1.1.5",
-  "description": "SkillPie marketplace for DeepSeek Harness: search and install agent skills from the sidebar.",
+  "version": "2.0.2",
+  "description": "SkillPie skill library for DeepSeek Harness: a Skills tab beside Discover on the Plugins page - search and install agent skills, pairing sign-in, paid skills unlock on the official site.",
   "type": "module",
   "license": "MIT",
   "keywords": [
@@ -14,6 +14,9 @@
     "agent-skills"
   ],
   "main": "./lib/index.js",
+  "scripts": {
+    "test": "node --test test/market.test.mjs test/publish.test.mjs && node test/smoke.mjs && node test/client-smoke.mjs"
+  },
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
@@ -25,7 +28,7 @@
     "locale/*.json",
     "cordis.patch.yml",
     "icon.svg",
-    "docs/*.jpg",
+    "docs/*.png",
     "README.md"
   ],
   "engines": {
@@ -43,8 +46,7 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-layout",
-        "@deepseek-ai/dsh-client-ui-sidebar"
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
   },

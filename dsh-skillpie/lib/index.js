@@ -2,36 +2,56 @@
 /**
  * dsh-skillpie — Cordis entry (host half).
  *
- * Serves POST /dsh-skillpie/api for the browser panel:
- *   { action: 'search',   query, limit }  → { ok, results }
- *   { action: 'installed' }               → { ok, skills }
- *   { action: 'install',  name }          → { ok, result }
- *   { action: 'detail',   name }          → { ok, detail }
- *   { action: 'ping' }                    → { ok, time }
+ * Serves POST /dsh-skillpie/api for the「技能派」tab on the Plugins page:
+ *   { action: 'ping' }                                         → { ok, time }
+ *   { action: 'me' }                                           → { ok, user, expiresAt, loggedInAt }
+ *   { action: 'pair-start' }                                   → { ok, code, loginUrl, expiresAt, opened }
+ *   { action: 'pair-poll', code }                              → { ok, status, user? }
+ *   { action: 'logout' }                                       → { ok }
+ *   { action: 'list', query, categoryId, sort, filter, cursor, limit } → { ok, skills, nextCursor, totalCount }
+ *   { action: 'categories' }                                   → { ok, categories }
+ *   { action: 'detail', name }                                 → { ok, detail }
+ *   { action: 'installed' }                                    → { ok, skills }
+ *   { action: 'install', name, update }                        → { ok, result }
+ *   { action: 'install-if-unlocked', name }                    → { ok, installed, … }
+ *   { action: 'purchases' }                                    → { ok, purchases }
+ *   { action: 'skill-file', name }                             → { ok, text }
+ *   { action: 'open-external', kind: 'skill'|'site', name }    → { ok, url }
+ *   { action: 'publish-inspect', name }                        → { ok, result: { skill, existing } }
+ *   { action: 'publish', name, displayName, categoryId, description, usageInstructions } → { ok, result }
  *
- * The route is same-origin only and lives behind the web GUI's own session
- * auth, so installing from the panel is always an authenticated user action.
- * The market work lives in market.js; this file only wires transport, config
- * and disposal.
+ * Owner-only: same-origin, and relay visitors (the bridge's
+ * x-dsh-remote-relay-visitor marker, which a visitor cannot strip) are refused.
+ * Transport, config and disposal live here; the work lives in auth.js and
+ * market.js.
  */
-import { join } from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { createAuth, IDENTITY_RECORD } from './auth.js'
+import { SkillpieError, trimBaseUrl } from './http.js'
 import { createMarket, DEFAULT_BASE_URL, DEFAULT_SKILL_ROOT, SkillMarketError } from './market.js'
+import { createPublisher } from './publish.js'
 import { integrateMarketIndex } from './integrate-market.js'
 
 export const ROUTE = '/dsh-skillpie/api'
+export const SERVICE = 'dsh-skillpie'
+export const VISITOR_HEADER = 'x-dsh-remote-relay-visitor'
 const MAX_BODY = 64 * 1024
+const OPEN_TIMEOUT_MS = 10_000
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+const execFileAsync = promisify(execFile)
 
 /** One issue in the Standard Schema config vocabulary. */
 const issue = (message, ...path) => ({ message, path: path.length ? path : undefined })
 
 /**
- * Plugin config. Defaults: skillRoot ~/.agents/skills, baseUrl
+ * Plugin config. Defaults: skillRoot = DSH's own skill root ($DSH_AGENTS_HOME/skills, ~/.agents/skills), baseUrl
  * https://skillpie.cn. Both accept a row override in cordis.patch.yml.
  */
 export const Config = {
   '~standard': {
     version: 1,
-    vendor: 'dsh-skillpie',
+    vendor: SERVICE,
     validate(input) {
       if (input === undefined || input === null) return { value: {} }
       if (typeof input !== 'object' || Array.isArray(input)) return { issues: [issue('expected an object')] }
@@ -65,94 +85,229 @@ function readBody(req) {
       data += chunk
       if (data.length > MAX_BODY) {
         req.destroy()
-        rejectPromise(new Error('request body too large'))
+        rejectPromise(new SkillpieError('请求体过大', 'BAD_REQUEST'))
       }
     })
     req.on('end', () => {
       if (!data.trim()) return resolvePromise({})
       try {
-        resolvePromise(JSON.parse(data))
+        const parsed = JSON.parse(data)
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object')
+        resolvePromise(parsed)
       } catch {
-        rejectPromise(new Error('invalid JSON body'))
+        rejectPromise(new SkillpieError('请求体不是合法的 JSON 对象', 'BAD_REQUEST'))
       }
     })
-    req.on('error', rejectPromise)
+    req.on('error', (error) => rejectPromise(new SkillpieError(`读取请求失败: ${error?.message ?? error}`, 'BAD_REQUEST')))
   })
 }
 
-async function dispatch(market, body) {
+/** 请求字段校验:必须是短字符串。 */
+function requireText(value, field, { max = 200 } = {}) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > max) {
+    throw new SkillpieError(`参数 ${field} 缺失或不合法`, 'BAD_REQUEST')
+  }
+  return value
+}
+
+function requireName(value) {
+  const name = requireText(value, 'name', { max: 64 })
+  if (!SAFE_NAME.test(name)) throw new SkillpieError('技能名不合法', 'BAD_REQUEST')
+  return name
+}
+
+/** 官网地址:技能页用 /skills?skill=<name>(站内购买弹窗就在这一页),站点首页用 /。 */
+export function siteUrl(baseUrl, kind, name) {
+  const base = trimBaseUrl(baseUrl)
+  if (kind === 'site') return `${base}/`
+  if (kind === 'skill') return `${base}/skills?skill=${encodeURIComponent(requireName(name))}`
+  throw new SkillpieError('未知的外部地址类型', 'BAD_REQUEST')
+}
+
+/**
+ * 用系统默认浏览器打开一个 http(s) 地址(桌面端 window.open 会被壳拦下再转系统浏览器,
+ * 但异步回来后浏览器可能已不认用户手势;宿主侧打开最稳)。
+ */
+export function createOpenExternal({ platform = process.platform, run = execFileAsync, timeoutMs = OPEN_TIMEOUT_MS } = {}) {
+  return async function openExternal(url) {
+    let parsed
+    try { parsed = new URL(url) } catch { throw new SkillpieError('外部地址无效', 'BAD_REQUEST') }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new SkillpieError('只允许打开 http(s) 地址', 'BAD_REQUEST')
+    const [command, args] = platform === 'darwin' ? ['open', [url]]
+      : platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+        : ['xdg-open', [url]]
+    try {
+      await run(command, args, { timeout: timeoutMs })
+    } catch (error) {
+      throw new SkillpieError(`无法打开系统浏览器: ${error?.message ?? error}`, 'OPEN')
+    }
+    return { url }
+  }
+}
+
+export async function dispatch(deps, body) {
+  const { auth, market, publisher, openExternal, baseUrl } = deps
   const action = typeof body?.action === 'string' ? body.action : ''
   switch (action) {
-    case 'search':
-      return { ok: true, results: await market.search(body.query, body.limit) }
+    case 'ping':
+      return { ok: true, time: Date.now() }
+    case 'me': {
+      const me = await auth.me()
+      return { ok: true, user: me?.user ?? null, expiresAt: me?.expiresAt ?? null, loggedInAt: me?.loggedInAt ?? null }
+    }
+    case 'pair-start': {
+      const start = await auth.pairStart()
+      // 打开失败不中断配对:登录地址照常返回,面板给「点此打开」兜底。
+      let opened = true
+      let openError = null
+      try { await openExternal(start.loginUrl) } catch (error) {
+        opened = false
+        openError = error?.message ?? String(error)
+      }
+      return { ok: true, code: start.code, loginUrl: start.loginUrl, expiresAt: start.expiresAt, opened, openError }
+    }
+    case 'pair-poll':
+      return { ok: true, ...(await auth.pairPoll(requireText(body.code, 'code', { max: 100 }))) }
+    case 'logout':
+      await auth.logout()
+      return { ok: true }
+    case 'list':
+      return {
+        ok: true,
+        ...(await market.list({
+          query: body.query,
+          categoryId: body.categoryId,
+          sort: body.sort,
+          filter: body.filter,
+          cursor: body.cursor,
+          limit: body.limit,
+        })),
+      }
+    case 'categories':
+      return { ok: true, categories: await market.categories() }
+    case 'detail':
+      return { ok: true, detail: await market.detail(requireName(body.name)) }
     case 'installed':
       return { ok: true, skills: await market.installed() }
     case 'install':
-      return { ok: true, result: await market.install(body.name) }
-    case 'detail':
-      return { ok: true, detail: await market.detail(body.name) }
-    case 'ping':
-      return { ok: true, time: Date.now() }
+      return { ok: true, result: await market.install(requireName(body.name), { update: body.update === true }) }
+    case 'install-if-unlocked':
+      return { ok: true, ...(await market.installIfUnlocked(requireName(body.name))) }
+    case 'purchases':
+      return { ok: true, purchases: await market.purchases() }
+    case 'skill-file':
+      return { ok: true, ...(await market.skillFile(requireName(body.name))) }
+    case 'uninstall':
+      return { ok: true, result: await market.uninstall(requireName(body.name)) }
+    case 'open-external': {
+      const url = siteUrl(baseUrl, body.kind, body.name)
+      await openExternal(url)
+      return { ok: true, url }
+    }
+    case 'publish-inspect':
+      if (!publisher) throw new SkillpieError('发布功能不可用', 'INTERNAL')
+      return { ok: true, result: await publisher.inspect(requireName(body.name)) }
+    case 'publish-inspect-all': {
+      // 批量:一次请求查完整个本地技能库(站点有批量查重接口时只打一次,否则宿主内部退回逐个查)
+      if (!publisher) throw new SkillpieError('发布功能不可用', 'INTERNAL')
+      const names = Array.isArray(body.names) ? body.names.map((name) => String(name ?? '')) : []
+      if (names.length === 0) throw new SkillpieError('没有要检查的技能', 'BAD_REQUEST')
+      if (names.length > 1000) throw new SkillpieError('一次最多检查 1000 个技能', 'BAD_REQUEST')
+      return { ok: true, result: { results: await publisher.inspectMany(names) } }
+    }
+    case 'publish':
+      if (!publisher) throw new SkillpieError('发布功能不可用', 'INTERNAL')
+      return {
+        ok: true,
+        result: await publisher.publish({
+          normalizedName: requireName(body.name),
+          displayName: body.displayName,
+          categoryId: body.categoryId,
+          description: body.description,
+          usageInstructions: body.usageInstructions,
+          isFree: body.isFree,
+          price: body.price,
+        }),
+      }
     default:
-      throw new Error(`unknown action: ${action || '(empty)'}`)
+      throw new SkillpieError(`未知操作: ${action || '(空)'}`, 'BAD_REQUEST')
+  }
+}
+
+/** 路由处理器:同源限定、拒绝中转访客、错误统一回 { ok:false, error, code }。 */
+export function createHandler(deps) {
+  return async (req, res) => {
+    const send = (status, payload) => {
+      try {
+        res.writeHead(status, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        })
+        res.end(JSON.stringify(payload))
+      } catch { /* 对端已断开 */ }
+    }
+    try {
+      // 中转隧道会把 Origin/Host 剥掉,同源校验对它形同虚设;访客标记头由桥接在剥头之后打上,访客删不掉。
+      if (req.headers?.[VISITOR_HEADER] !== undefined) {
+        send(403, { ok: false, error: 'visitor request refused', code: 'FORBIDDEN' })
+        return
+      }
+      // Same-origin only: a cross-origin fetch with a "simple" content
+      // type would skip preflight and could otherwise trigger writes.
+      const origin = req.headers?.origin
+      if (typeof origin === 'string' && origin !== '') {
+        let sameOrigin = false
+        try { sameOrigin = new URL(origin).host === req.headers.host } catch { sameOrigin = false }
+        if (!sameOrigin) {
+          send(403, { ok: false, error: 'cross-origin request refused', code: 'FORBIDDEN' })
+          return
+        }
+      }
+      if (req.method !== 'POST') {
+        send(200, { ok: true, service: SERVICE, route: ROUTE })
+        return
+      }
+      send(200, await dispatch(deps, await readBody(req)))
+    } catch (error) {
+      send(200, {
+        ok: false,
+        error: error?.message ?? String(error),
+        code: typeof error?.code === 'string' ? error.code : 'INTERNAL',
+      })
+    }
   }
 }
 
 /** Cordis plugin entry (service-object export form). */
 export default {
-  name: 'dsh-skillpie',
+  name: SERVICE,
   Config,
   inject: [],
   apply(ctx, config = null) {
-    integrateMarketIndex(ctx, 'dsh-skillpie') // SkillPie 索引集成
-
+    integrateMarketIndex(ctx, SERVICE) // SkillPie 索引集成
 
     const cfg = config ?? {}
-    const market = createMarket({
-      skillRoot: cfg.skillRoot ?? DEFAULT_SKILL_ROOT,
-      baseUrl: cfg.baseUrl ?? DEFAULT_BASE_URL,
-    })
+    const baseUrl = cfg.baseUrl ?? DEFAULT_BASE_URL
+    // 凭据服务按请求惰性取(进 inject 会让 fiber 永远 pending)。
+    const auth = createAuth({ baseUrl, getCredentials: async () => ctx.get('credentials') })
+    // skillRoot 留空 = 按宿主规则解析($DSH_AGENTS_HOME/skills,默认 ~/.agents/skills;列表同时扫 $DSH_HOME/skills)
+    const skillRoot = typeof cfg.skillRoot === 'string' && cfg.skillRoot.trim() ? cfg.skillRoot.trim() : undefined
+    const market = createMarket({ skillRoot, baseUrl, getToken: () => auth.token() })
+    const publisher = createPublisher({ skillRoot, baseUrl, getToken: () => auth.token() })
+    const deps = { auth, market, publisher, openExternal: createOpenExternal(), baseUrl }
 
     ctx.effect(() => () => {}, 'dsh-skillpie: lifetime')
 
-    // HTTP carrier for the browser panel. Optional: headless assemblies keep
+    // HTTP carrier for the client half. Optional: headless assemblies keep
     // the module loadable without the web layer.
     ctx.inject(['webServer'], (child) => {
       child.effect(() => child.webServer.register({
         kind: 'exact',
         path: ROUTE,
-        handler: async (req, res) => {
-          const send = (status, payload) => {
-            res.writeHead(status, {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Cache-Control': 'no-store',
-            })
-            res.end(JSON.stringify(payload))
-          }
-          // Same-origin only: a cross-origin fetch with a "simple" content
-          // type would skip preflight and could otherwise trigger writes.
-          const origin = req.headers?.origin
-          if (typeof origin === 'string' && origin !== '') {
-            let sameOrigin = false
-            try { sameOrigin = new URL(origin).host === req.headers.host } catch { sameOrigin = false }
-            if (!sameOrigin) {
-              send(403, { ok: false, error: 'cross-origin request refused' })
-              return
-            }
-          }
-          if (req.method !== 'POST') {
-            send(200, { ok: true, service: 'dsh-skillpie', route: ROUTE })
-            return
-          }
-          try {
-            send(200, await dispatch(market, await readBody(req)))
-          } catch (error) {
-            send(200, { ok: false, error: error?.message ?? String(error) })
-          }
-        },
+        handler: createHandler(deps),
       }), 'dsh-skillpie: http api')
     })
   },
 }
 
-export { createMarket, DEFAULT_BASE_URL, DEFAULT_SKILL_ROOT, SkillMarketError, dispatch }
+export { createMarket, DEFAULT_BASE_URL, DEFAULT_SKILL_ROOT, SkillMarketError, IDENTITY_RECORD }

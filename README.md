@@ -30,7 +30,7 @@
 | [dsh-remote-relay](./dsh-remote-relay) · [npm](https://www.npmjs.com/package/dsh-remote-relay) | **远程控制**：用 8 位远程码经中转站访问任意 DSH 宿主机的完整 Web GUI，无需公网 IP |
 | [dsh-termbar](./dsh-termbar) · [npm](https://www.npmjs.com/package/dsh-termbar) | **终端栏**：右上角一键开合的底部真终端，多标签 + 分栏，收起不打断命令（⌘⇧K） |
 | [dsh-project-report](./dsh-project-report) · [npm](https://www.npmjs.com/package/dsh-project-report) | **项目汇报**：把 git 提交与 AI 会话记录整理成工作日报，定时自动生成，可自动提交 Moka 加班单 |
-| [dsh-skillpie](./dsh-skillpie) · [npm](https://www.npmjs.com/package/dsh-skillpie) | **技能市场**：侧栏内嵌 [SkillPie](https://skillpie.cn) 技能库，浏览、搜索、一键安装社区技能 |
+| [dsh-skillpie](./dsh-skillpie) · [npm](https://www.npmjs.com/package/dsh-skillpie) | **技能市场**：「插件」页的「技能派」tab 内嵌 [SkillPie](https://skillpie.cn) 技能库，浏览、搜索、一键安装社区技能，配对登录后可解锁付费技能、把本地技能发布到技能派 |
 | [dsh-skillpie-mail](./dsh-skillpie-mail) · [npm](https://www.npmjs.com/package/dsh-skillpie-mail) | **SkillPie 邮箱**：一键注册 `@skillpie.cn` 接码邮箱，验证码邮件实时汇总到底部状态栏 |
 | [dsh-tokenbank](./dsh-tokenbank) · [npm](https://www.npmjs.com/package/dsh-tokenbank) | **TokenBank 免费模型**：一键使用免费模型，自动更新无须配置；注册领免费 APIKey 送 $5 体验金，TOKEN「炒股」、每日签到、分享领TOKEN、凭证托管 |
 | [dsh-featured](./dsh-featured) · [npm](https://www.npmjs.com/package/dsh-featured) | **精选插件**：官方插件页新增「精选插件」板块，逛、搜、一键安装社区好插件 |
