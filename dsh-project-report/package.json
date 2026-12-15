@@ -1,6 +1,6 @@
 {
   "name": "dsh-project-report",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "Project report for DeepSeek Harness: manual & scheduled reports from git commits and session topics with a configurable daily cutover offset, plus optional automatic Moka overtime submission. Per-project built-in scheduling, no DSH timers needed.",
   "type": "module",
   "license": "MIT",

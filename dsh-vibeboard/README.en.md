@@ -122,6 +122,10 @@ The assistant gets six tools: `vibeboard_publish`, `vibeboard_list`, `vibeboard_
 - Add `dsh-vibeboard` on the DSH Plugins page, or use the command above. Requirements: DSH ≥ 0.2.1-rc.3, Node ≥ 22.13.
 - On first activation the plugin turns on the official "Custom Plugin Index" and adds the SkillPie featured index source (visible under Discover on the Plugins page). It only adds, never removes — anything you delete stays deleted.
 
+## Anonymous usage statistics
+
+Once the plugin is active it sends one anonymous heartbeat per day to SkillPie to measure installs and daily active use. It contains only: a random install ID (16 random bytes stored in `~/.dsh/skillpie-telemetry/state.json`, shared by all SkillPie plugins), the plugin name, plugin version, host version and platform (e.g. `darwin/arm64`) — no host name, user name or paths, and no usage behaviour. Opt out with `SKILLPIE_TELEMETRY=0` or `DO_NOT_TRACK=1`; CI and test environments never report.
+
 ## License
 
 [MIT](./LICENSE) · Author 鹿Sir · [SkillPie](https://skillpie.cn)

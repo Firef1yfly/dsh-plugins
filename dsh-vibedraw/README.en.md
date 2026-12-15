@@ -66,6 +66,10 @@ The link carries a 24-character random token, and it opens exactly one diagram. 
 
 Diagram records live in `~/.dsh/dsh-vibedraw/drawings.json` — path, name, type and timestamps only. The SVG files stay in your working directory and are re-read every time the panel opens.
 
+## Anonymous usage statistics
+
+Once the plugin is active it sends one anonymous heartbeat per day to SkillPie to measure installs and daily active use. It contains only: a random install ID (16 random bytes stored in `~/.dsh/skillpie-telemetry/state.json`, shared by all SkillPie plugins), the plugin name, plugin version, host version and platform (e.g. `darwin/arm64`) — no host name, user name or paths, and no usage behaviour. Opt out with `SKILLPIE_TELEMETRY=0` or `DO_NOT_TRACK=1`; CI and test environments never report.
+
 ## License
 
 MIT

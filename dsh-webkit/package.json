@@ -1,6 +1,6 @@
 {
   "name": "dsh-webkit",
-  "version": "1.6.6",
+  "version": "1.6.7",
   "type": "module",
   "description": "Web toolbox for the right-Sidebar browser: element picker + free-size viewport.",
   "license": "MIT",
@@ -34,6 +34,7 @@
   "files": [
     "index.js",
     "integrate-market.js",
+    "telemetry.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
@@ -43,7 +44,7 @@
     "assets"
   ],
   "scripts": {
-    "test": "node test/manifest.cjs && node test/fold.cjs && node test/handoff.cjs && node test/smoke.cjs && node test/sync.cjs && node test/webview.cjs && node test/chip.cjs && node test/viewport.cjs"
+    "test": "node test/manifest.cjs && node test/fold.cjs && node test/handoff.cjs && node test/smoke.cjs && node test/sync.cjs && node test/webview.cjs && node test/chip.cjs && node test/viewport.cjs && node --test test/telemetry.test.js"
   },
   "dsh": {
     "bundle": {

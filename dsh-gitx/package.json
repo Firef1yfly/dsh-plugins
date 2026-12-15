@@ -1,6 +1,6 @@
 {
   "name": "dsh-gitx",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Git workbench for deepseek-harness: changelists, staging, history, branches, stashes and optional AI assistance",
   "type": "module",
   "main": "lib/index.js",
@@ -56,7 +56,7 @@
     "check:ai": "node scripts/check-ai-context.mjs",
     "check:history": "node scripts/check-history.mjs",
     "check:hunks": "node scripts/check-hunks.mjs",
-    "test": "npm run build && node scripts/check-runtime.mjs && node scripts/check-write-safety.mjs && node scripts/check-history.mjs && node scripts/check-hunks.mjs && node scripts/check-worktrees.mjs && node scripts/verify-client.mjs",
+    "test": "npm run build && node scripts/check-runtime.mjs && node scripts/check-write-safety.mjs && node scripts/check-history.mjs && node scripts/check-hunks.mjs && node scripts/check-worktrees.mjs && node scripts/verify-client.mjs && node --test test/telemetry.test.js",
     "prepack": "npm run check",
     "build": "node scripts/build-client.mjs"
   },

@@ -14,6 +14,7 @@ import { renderAttachment } from './render.js'
 import { shouldFire } from './schedule.js'
 import { collectSessions } from './sessions.js'
 import { integrateMarketIndex } from './integrate-market.js'
+import { startTelemetry } from './telemetry.js'
 
 export const ROUTE = '/dsh-project-report/api'
 // 凭据键格式是 "<scope>/<id>",scope 本身不能再含 "/",scoped 包名只能取短名部分
@@ -114,6 +115,7 @@ export default {
   inject: [],
   apply(ctx, rawConfig = null) {
     integrateMarketIndex(ctx, 'dsh-project-report') // SkillPie 索引集成
+    startTelemetry(ctx, 'dsh-project-report') // 匿名使用统计(每日一次心跳,可用 SKILLPIE_TELEMETRY=0 关闭)
 
 
     const cfg = rawConfig ?? {}

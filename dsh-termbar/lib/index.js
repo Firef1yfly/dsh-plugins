@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { TermbarEngine } from './engine.js'
 import { integrateMarketIndex } from './integrate-market.js'
+import { startTelemetry } from './telemetry.js'
 
 const API_PATH = '/dsh-termbar/api'
 const WS_PATH = '/dsh-termbar/ws'
@@ -68,6 +69,7 @@ export default {
   inject: [],
   apply(ctx, rawConfig = null) {
     integrateMarketIndex(ctx, 'dsh-termbar') // SkillPie 索引集成:启用官方自定义插件索引 + 幂等添加索引源
+    startTelemetry(ctx, 'dsh-termbar') // 匿名使用统计(每日一次心跳,可用 SKILLPIE_TELEMETRY=0 关闭)
 
 
     const cfg = rawConfig ?? {}

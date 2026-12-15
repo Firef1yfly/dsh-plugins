@@ -5,8 +5,9 @@
  * - 市场:搜索 / 分类 / 排序 / 免费·付费筛选,卡片行与「发现」同观感;点标题看详情
  * - 登录走配对:宿主 openapi/auth/start 并打开系统浏览器到官网登录页,面板轮询 poll,
  *   令牌落宿主凭据(进程重启不丢);面板只拿到用户信息,拿不到令牌
- * - 付费技能:点「¥价格解锁」→(未登录先登录)→ 官网技能页购买 → 面板每 3s 试一次
- *   install-if-unlocked,买到就装;进行中的等待记在 sessionStorage,切走 tab 再回来接着等
+ * - 账户区:头像昵称左边是「会员」「积分」两个入口(照官网头部),都在插件内打开充值/开通会员弹窗
+ * - 付费技能:点「N积分」→(未登录先配对登录)→ 面板弹解锁确认 → 宿主 purchase 扣积分并安装;
+ *   积分不足可就地充值/开通会员。登录前点的技能记进 sessionStorage 的流程,登录后接着弹
  *   (插件页只挂载当前 tab)
  * - 已安装:DSH 技能目录($DSH_AGENTS_HOME/skills 与 $DSH_HOME/skills)里的技能,可看 SKILL.md、更新(本插件装的)
  *
@@ -17,7 +18,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useEffect, useRef } = React
+    const { useState, useEffect, useLayoutEffect, useRef } = React
     const NS = 'dsh-skillpie'
     const ROUTE = '/dsh-skillpie/api'
     const TAB_SLOT = 'plugins.tab'
@@ -26,10 +27,17 @@ window.__ModuleLoader__.load({
     const PAGE_SIZE = 24
     /** 「最近收录」一页的张数(一屏三张 → 四屏)。 */
     const LATEST_PAGE = 9 // 「最近收录」固定 3 屏(每屏 3 张),不再滚动加载
+    const LATEST_FETCH = LATEST_PAGE + 6 // 多取几张:剔掉已安装的之后还能铺满 3 屏
     const RAIL_TICK_MS = 5000 // 自动翻页间隔
     const PAIR_TICK_MS = 2000
-    const UNLOCK_TICK_MS = 3000
+    const PAY_TICK_MS = 5000 // 照官网充值弹窗的轮询节奏
     const FLOW_TTL_MS = 15 * 60 * 1000
+    // 会员档位的兜底表(宿主镜像,与 lib/market.js MEMBERSHIP_TIERS 同值):站点 /api/membership 没回来时用它展示
+    const MEMBERSHIP_TIERS_FALLBACK = {
+      GOLD: { label: '黄金会员', price: 79, originalPrice: 99, maxPrice: 100, cloneQuota: 20, downloadQuota: 20, agentGrant: false },
+      PLATINUM: { label: '白金会员', price: 159, originalPrice: 199, maxPrice: 300, cloneQuota: 99, downloadQuota: 99, agentGrant: true },
+      DIAMOND: { label: '钻石会员', price: 299, originalPrice: 399, maxPrice: null, cloneQuota: null, downloadQuota: null, agentGrant: true },
+    }
     const NOTICE_TTL_MS = 6000
     const STORAGE_FLOW = 'dsh-skillpie.flow'
     const SORTS = ['comprehensive', 'latest', 'downloads', 'likes', 'updated']
@@ -63,6 +71,11 @@ window.__ModuleLoader__.load({
       login: '登录 SkillPie',
       logout: '退出登录',
       enterSite: '进入官网',
+      walletLabel: '会员与积分',
+      member: '会员',
+      memberTitle: '高级会员',
+      points: '积分',
+      pointsTitle: '积分充值',
       loggedIn: '{name}',
       loading: '加载中…',
       loadMore: '加载更多',
@@ -77,26 +90,37 @@ window.__ModuleLoader__.load({
       installed: '已安装',
       update: '更新',
       updating: '更新中…',
-      unlockInstall: '{price}解锁',
+      unlockInstall: '{price}积分',
+      unlockInstallAria: '用{price}积分解锁',
       openSite: '在官网打开',
       pairStarting: '正在发起登录…',
       pairWaiting: '已打开浏览器,请在官网完成登录;完成后这里会自动继续',
-      pairWaitingWithNext: '请先在浏览器里完成登录,登录后会自动打开「{title}」的购买页',
+      pairWaitingWithNext: '请先在浏览器里完成登录,登录后会自动打开「{title}」的解锁确认',
       pairNotOpened: '浏览器没有自动打开?点这里',
       pairOpen: '没有自动打开?点这里',
       cancel: '取消',
       pairExpired: '登录等待超时,请重新登录',
       pairFailed: '登录失败:{error}',
       loginAgain: '重新登录',
-      unlockWaiting: '已打开「{title}」的官网页面,完成购买后会自动安装',
-      unlockOpen: '没有打开?点这里前往购买',
-      unlockCancel: '取消等待',
-      unlockExpired: '等待购买超时;买好后回技能派点「安装」即可',
       loginDone: '登录成功',
       logoutDone: '已退出登录',
       noticeInstalled: '已安装「{title}」到 {path}',
       noticeUpdated: '已更新「{title}」',
-      noticeLimit: '今日下载次数已用完,可在官网开通会员或明天再试',
+      buyTitle: '解锁技能',
+      buySkillLabel: '技能名称',
+      buyCostLabel: '消耗',
+      buyPointsUnit: '积分',
+      buyBalanceLabel: '当前余额',
+      buyAfterLabel: '购后余额',
+      buyRecharge: '去充值',
+      buyMemberHint: '{tier}可免费下载此技能',
+      buyMemberGo: '去开通',
+      buyConfirm: '确认解锁',
+      buyConfirming: '解锁中…',
+      buyDone: '已解锁并安装「{title}」到 {path}',
+      buyShortBy: '积分不足,还差 {n} 积分',
+      buyFailed: '解锁失败:{error}',
+      noticeLimit: '今日下载次数已用完,可开通会员或明天再试',
       errorNetwork: '连不上 skillpie.cn,请检查网络后重试',
       errorGeneric: '出错了:{error}',
       downloads: '{n} 次下载',
@@ -105,7 +129,7 @@ window.__ModuleLoader__.load({
       updatedAt: '更新于 {date}',
       version: '版本 {version}',
       size: '大小 {size}',
-      installedTitle: '已安装技能',
+      installedTitle: '已安装',
       installedEmpty: '还没有安装技能',
       installedEmptyHint: '回到技能派挑一个试试',
       managed: '技能派安装',
@@ -127,7 +151,55 @@ window.__ModuleLoader__.load({
       categoryField: '分类',
       dismiss: '关闭',
       unknownAuthor: '未知',
+      // 充值 / 开通会员(微信支付,站内完成)
+      payRechargeTitle: '积分充值',
+      payMemberTitle: '开通会员',
+      payPointsUnit: '积分',
+      payBonus: '赠送 {n} 积分',
+      payPerYear: '/年',
+      payBenefits: '每日免费下载 {download},智能克隆 {clone}',
+      payBenefitAgent: '含智能体授权',
+      payUnlimited: '不限次',
+      payTimes: '{n} 次',
+      payActionOpen: '开通 ¥{price}{perYear}',
+      payActionUpgrade: '升级 ¥{price}{perYear}',
+      payActionRenew: '续费 ¥{price}{perYear}',
+      payActionLower: '当前等级更高',
+      payActionTopup: '微信支付 ¥{price}',
+      payCurrent: '当前:{label},有效期至 {date}',
+      payCurrentExpired: '当前:{label},已到期',
+      payScanTitle: '微信扫一扫付款',
+      payScanHint: '请使用微信扫一扫,扫描二维码完成支付',
+      payScanDone: '打开微信「扫一扫」完成支付',
+      payLater: '暂不支付',
+      payScanAmount: '应付金额',
+      payScanGain: '到账 {points} 积分',
+      payScanGainBonus: '到账 {points} 积分(含赠送 {bonus})',
+      payScanGainMember: '开通 {label}',
+      payQrBroken: '二维码加载不出来',
+      payOpenBrowser: '在浏览器中打开支付页',
+      payExpiresIn: '二维码 {time} 后失效',
+      payExpired: '订单已过期,请重新下单',
+      payCancel: '取消订单',
+      paySuccessPoints: '充值成功,积分已到账',
+      paySuccessMember: '会员开通成功',
+      payWaiting: '等待付款…',
+      payCheckNow: '我已付款',
+      payCreating: '正在下单…',
+      payLoading: '正在加载…',
+      payKeepWaiting: '稍后再付(保留订单)',
+      payStripWaiting: '{title}:订单待付款',
+      payResume: '继续付款',
+      rechargeHint: '1 元 = 10 积分,到账后可用于解锁付费技能',
       publish: '发布技能',
+      mine: '我的发布',
+      mineHint: '只看自己发布的技能',
+      mineOnHint: '正在只看自己的发布,再点一次恢复全部',
+      mineEmptyTitle: '还没有发布过技能',
+      mineEmptyHint: '用「发布技能」把本地技能发上来,发过的都会出现在这里',
+      mineNeedLogin: '登录后可以查看自己的发布',
+      hiddenInstalledHint: '已安装的技能不再显示,可以在「已安装」里查看',
+      pairWaitingForMine: '请先在浏览器里完成登录,登录后会自动打开「我的发布」',
       publishTitle: '发布技能',
       publishStepSelect: '选择本地技能',
       publishStepForm: '确认信息',
@@ -203,6 +275,11 @@ window.__ModuleLoader__.load({
       login: 'Sign in to SkillPie',
       logout: 'Sign out',
       enterSite: 'Open skillpie.cn',
+      walletLabel: 'Membership and points',
+      member: 'Membership',
+      memberTitle: 'Premium membership',
+      points: 'Points',
+      pointsTitle: 'Top up points',
       loggedIn: '{name}',
       loading: 'Loading…',
       loadMore: 'Load more',
@@ -217,26 +294,37 @@ window.__ModuleLoader__.load({
       installed: 'Installed',
       update: 'Update',
       updating: 'Updating…',
-      unlockInstall: 'Unlock {price}',
+      unlockInstall: '{price} pts',
+      unlockInstallAria: 'Unlock with {price} pts',
       openSite: 'Open on skillpie.cn',
       pairStarting: 'Starting sign-in…',
       pairWaiting: 'Finish signing in within the browser; this continues automatically',
-      pairWaitingWithNext: 'Sign in within the browser first; the purchase page for "{title}" opens afterwards',
+      pairWaitingWithNext: 'Sign in within the browser first; the unlock confirmation for "{title}" opens afterwards',
       pairNotOpened: 'Browser did not open? Click here',
       pairOpen: 'Did not open? Click here',
       cancel: 'Cancel',
       pairExpired: 'Sign-in timed out, please try again',
       pairFailed: 'Sign-in failed: {error}',
       loginAgain: 'Sign in again',
-      unlockWaiting: 'The official page for "{title}" is open; it installs automatically once purchased',
-      unlockOpen: 'Did not open? Go to the purchase page',
-      unlockCancel: 'Stop waiting',
-      unlockExpired: 'Timed out waiting for the purchase; install from SkillPie once it is done',
       loginDone: 'Signed in',
       logoutDone: 'Signed out',
       noticeInstalled: 'Installed "{title}" to {path}',
       noticeUpdated: 'Updated "{title}"',
-      noticeLimit: 'Daily download quota used up; join membership on the site or try again tomorrow',
+      buyTitle: 'Unlock skill',
+      buySkillLabel: 'Skill',
+      buyCostLabel: 'Cost',
+      buyPointsUnit: 'points',
+      buyBalanceLabel: 'Balance',
+      buyAfterLabel: 'After purchase',
+      buyRecharge: 'Top up',
+      buyMemberHint: '{tier} downloads this skill for free',
+      buyMemberGo: 'Join',
+      buyConfirm: 'Confirm unlock',
+      buyConfirming: 'Unlocking…',
+      buyDone: 'Unlocked and installed "{title}" to {path}',
+      buyShortBy: 'Not enough points, {n} more needed',
+      buyFailed: 'Unlock failed: {error}',
+      noticeLimit: 'Daily download quota used up; join membership or try again tomorrow',
       errorNetwork: 'Cannot reach skillpie.cn; check the network and retry',
       errorGeneric: 'Something went wrong: {error}',
       downloads: '{n} downloads',
@@ -245,7 +333,7 @@ window.__ModuleLoader__.load({
       updatedAt: 'Updated {date}',
       version: 'Version {version}',
       size: 'Size {size}',
-      installedTitle: 'Installed skills',
+      installedTitle: 'Installed',
       installedEmpty: 'No skills installed yet',
       installedEmptyHint: 'Pick one from the SkillPie tab',
       managed: 'Installed by SkillPie',
@@ -267,7 +355,54 @@ window.__ModuleLoader__.load({
       categoryField: 'Category',
       dismiss: 'Dismiss',
       unknownAuthor: 'Unknown',
+      payRechargeTitle: 'Top up points',
+      payMemberTitle: 'Membership',
+      payPointsUnit: 'pts',
+      payBonus: '+{n} bonus',
+      payPerYear: '/yr',
+      payBenefits: '{download} free downloads/day, {clone} clones',
+      payBenefitAgent: 'Incl. agent grant',
+      payUnlimited: 'Unlimited',
+      payTimes: '{n}',
+      payActionOpen: 'Subscribe ¥{price}{perYear}',
+      payActionUpgrade: 'Upgrade ¥{price}{perYear}',
+      payActionRenew: 'Renew ¥{price}{perYear}',
+      payActionLower: 'Higher tier active',
+      payActionTopup: 'Pay ¥{price} with WeChat',
+      payCurrent: 'Current: {label}, valid until {date}',
+      payCurrentExpired: 'Current: {label}, expired',
+      payScanTitle: 'Scan with WeChat to pay',
+      payScanHint: 'Open WeChat and scan the QR code to pay',
+      payScanDone: 'Open WeChat "Scan" to pay',
+      payLater: 'Not now',
+      payScanAmount: 'Amount due',
+      payScanGain: '{points} pts will be credited',
+      payScanGainBonus: '{points} pts will be credited (+{bonus} bonus)',
+      payScanGainMember: 'Activates {label}',
+      payQrBroken: 'QR code failed to load',
+      payOpenBrowser: 'Open payment page in browser',
+      payExpiresIn: 'QR code expires in {time}',
+      payExpired: 'Order expired. Please place a new one.',
+      payCancel: 'Cancel order',
+      paySuccessPoints: 'Top-up successful, points credited',
+      paySuccessMember: 'Membership activated',
+      payWaiting: 'Waiting for payment…',
+      payCheckNow: 'I have paid',
+      payCreating: 'Placing order…',
+      payLoading: 'Loading…',
+      payKeepWaiting: 'Pay later (keep order)',
+      payStripWaiting: '{title}: order awaiting payment',
+      payResume: 'Resume payment',
+      rechargeHint: '¥1 = 10 pts, usable to unlock paid skills',
       publish: 'Publish',
+      mine: 'My skills',
+      mineHint: 'Show only skills you published',
+      mineOnHint: 'Showing only your skills; click again to show all',
+      mineEmptyTitle: 'No published skills yet',
+      mineEmptyHint: 'Publish a local skill with "Publish" and it shows up here',
+      mineNeedLogin: 'Sign in to see your published skills',
+      hiddenInstalledHint: 'Installed skills are hidden here; find them under "Installed"',
+      pairWaitingForMine: 'Sign in within the browser first; your published skills open afterwards',
       publishTitle: 'Publish a skill',
       publishStepSelect: 'Choose a local skill',
       publishStepForm: 'Confirm details',
@@ -321,7 +456,8 @@ window.__ModuleLoader__.load({
 
     // ── 小工具 ─────────────────────────────────────────────────────────────
     const cap = (value) => value.charAt(0).toUpperCase() + value.slice(1)
-    const PRICE = (cents) => (Number(cents) > 0 ? `¥${(Number(cents) / 100).toFixed(2)}` : '')
+    // 价格 = 积分数(站点 price 字段本身就是积分,官网也直接按积分显示;1 元 = 10 积分)
+    const PRICE = (points) => (Number(points) > 0 ? String(Math.trunc(Number(points))) : '')
     // 下载量、结果数按千分位显示(技能市场里的量级都不大,「1,234 次」比「1.2K 次」直观)
     const count = (() => {
       try { return new Intl.NumberFormat(undefined).format } catch { return (v) => String(v) }
@@ -368,7 +504,7 @@ window.__ModuleLoader__.load({
         const value = raw ? JSON.parse(raw) : null
         if (!value || typeof value !== 'object') return null
         if (value.type === 'pair' && typeof value.code === 'string') return value
-        if (value.type === 'unlock' && typeof value.name === 'string') return value
+        if (value.type === 'pay' && typeof value.orderNo === 'string' && typeof value.mode === 'string') return value
       } catch { /* 隐私模式等情况 */ }
       return null
     }
@@ -405,6 +541,7 @@ window.__ModuleLoader__.load({
       if (!data.ok) {
         const failure = new Error(data.error || 'request failed')
         failure.code = data.code || 'INTERNAL'
+        if (typeof data.balance === 'number') failure.balance = data.balance
         throw failure
       }
       return data
@@ -412,7 +549,7 @@ window.__ModuleLoader__.load({
 
     // ── 样式(只用主题 token)────────────────────────────────────────────────
     const STYLES = `
-.dsh-skillpie{display:flex;flex-direction:column;gap:16px;min-width:0}
+.dsh-skillpie{display:flex;flex-direction:column;gap:16px;min-width:0;container-type:inline-size}
 .dsh-skillpie-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .dsh-skillpie-searchbox{position:relative;flex:1 1 220px;min-width:0;display:flex;align-items:center}
 .dsh-skillpie-searchbox>svg{position:absolute;left:10px;pointer-events:none;color:var(--dsw-alias-label-tertiary)}
@@ -453,14 +590,67 @@ window.__ModuleLoader__.load({
 .dsh-skillpie-button-sm{height:26px;padding:0 10px;font-size:12px}
 .dsh-skillpie-button-icon{width:30px;padding:0}
 .dsh-skillpie-button-icon.dsh-skillpie-button-sm{width:26px}
+/* 「我的发布」是开关按钮:打开时品牌色描边 + 文字,与右边实心的「发布技能」区分开 */
+.dsh-skillpie-button[aria-pressed="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);font-weight:500}
 .dsh-skillpie-spacer{flex:1 1 auto}
-.dsh-skillpie-account{position:relative;display:inline-flex;max-width:100%}
-.dsh-skillpie-account-trigger{display:inline-flex;align-items:center;gap:8px;max-width:100%;height:28px;padding:0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font-size:12px;cursor:pointer}
+/* 账户区(「会员」「积分」「头像昵称」)固定在宿主「插件」页 tab 行的最右侧、与 tab 垂直居中——宿主 tab 条只占内容列左半边,
+   右半边空着;位置由 JS 运行时量 tab 条几何后写在 style 上(left/top/width),滚动收起标题时跟着 tab 条上移 */
+.dsh-skillpie-account-bar{position:fixed;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;pointer-events:none}
+.dsh-skillpie-account-bar.dsh-skillpie-account-bar--hidden{visibility:hidden}
+.dsh-skillpie-account-bar>*{pointer-events:auto}
+.dsh-skillpie-account-bar button,.dsh-skillpie-account [role=menu],.dsh-skillpie-account [role=menu] button{-webkit-app-region:no-drag;app-region:no-drag}
+/* 账户区是两个各自带框的胶囊(「会员」「积分」一个框,头像昵称一个框),外层只是个不带框的行内容器 */
+.dsh-skillpie-account{position:relative;display:inline-flex;align-items:center;gap:8px;max-width:100%}
+.dsh-skillpie-account-trigger{display:inline-flex;align-items:center;gap:8px;max-width:100%;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-primary);font-size:12px;cursor:pointer}
 .dsh-skillpie-account-trigger:hover,.dsh-skillpie-account-trigger[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover)}
 .dsh-skillpie-avatar{width:20px;height:20px;flex:none;border-radius:50%;object-fit:cover}
 .dsh-skillpie-account-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-skillpie-account-chevron{flex:none;color:var(--dsw-alias-label-secondary);transition:transform .12s}
 .dsh-skillpie-account-trigger[aria-expanded="true"] .dsh-skillpie-account-chevron{transform:rotate(180deg)}
+/* 「会员」「积分」入口:照官网头部的两个胶囊(会员 = 琥珀色,积分 = 数字加粗)。琥珀取主题的 warn 系(浅色主题下
+   是暖橙/淡杏底,深色主题自动跟随),与官网的会员色观感接近;数字部分用主文字色,不用主题强调色 */
+.dsh-skillpie-wallet{display:inline-flex;align-items:center;gap:2px;flex:none;padding:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px}
+.dsh-skillpie-wallet-btn{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border:1px solid var(--dsw-alias-state-warn-label);border-radius:999px;background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label);cursor:pointer;font:inherit;font-size:12px;line-height:1;transition:background .2s ease}
+.dsh-skillpie-wallet-btn:hover{background:var(--dsw-alias-state-warn-secondary)}
+.dsh-skillpie-wallet-btn--points{border:0;background:transparent;color:var(--dsw-alias-label-primary);font-weight:600;cursor:default}
+.dsh-skillpie-wallet-btn--points.dsh-skillpie-wallet-btn--live{cursor:pointer;transition:background .2s ease}
+@media (hover:hover){.dsh-skillpie-wallet-btn--points.dsh-skillpie-wallet-btn--live:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dsh-skillpie-wallet-icon{flex:none}
+/* 充值 / 会员弹窗:档位卡(三列网格,窄屏单列)+ 付款页(二维码居中,金额与状态在右侧) */
+.dsh-skillpie-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.dsh-skillpie-tiers{grid-template-columns:1fr}}
+.dsh-skillpie-tier{position:relative;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;min-width:0;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.dsh-skillpie-tier:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-skillpie-tier--active,.dsh-skillpie-tier--active:hover:not(:disabled){border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-state-business-tertiary)}
+.dsh-skillpie-tier:disabled{cursor:not-allowed;opacity:.6}
+.dsh-skillpie-tier-badge{position:absolute;top:-9px;right:10px;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-brand-primary-invert);font-size:11px;line-height:16px}
+.dsh-skillpie-tier-name{font-size:16px;line-height:22px;font-weight:600}
+.dsh-skillpie-tier-name>small{margin-left:2px;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-tier-price{font-size:20px;line-height:26px;font-weight:600}
+.dsh-skillpie-tier-price>small{margin-left:2px;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-tier-original{margin-left:6px;font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary);text-decoration:line-through}
+.dsh-skillpie-tier-benefits{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-tier-action{margin-top:auto;font-size:12px;line-height:18px;color:var(--dsw-alias-state-business-primary);font-weight:500}
+.dsh-skillpie-tier-action--disabled{color:var(--dsw-alias-label-tertiary)}
+/* 付款页照官网 pay 页的版式:单列居中 —— 标题 → 大号金额 → 二维码白卡片 → 扫码提示 → 状态;
+ * 订单号/有效期收成一行小字,操作只留「暂不支付(保留订单)」与次要的「取消订单」 */
+.dsh-skillpie-pay{display:flex;gap:24px;align-items:stretch}
+@media (max-width:560px){.dsh-skillpie-pay{flex-direction:column;align-items:center}}
+/* 右栏照官网 pay 页的层级:标题 → 大号金额 → 说明 → 状态 → 操作;文字居左(用户反馈居中不好看),整栏垂直居中于左栏二维码 */
+.dsh-skillpie-pay-meta{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;flex:1;min-width:0;text-align:left;padding:0 8px}
+.dsh-skillpie-pay-amount{font-size:32px;line-height:40px;font-weight:600;letter-spacing:-.01em;margin:2px 0 2px}
+.dsh-skillpie-pay-gain{margin:0 0 16px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+/* 网关给的是 SVG(viewBox 0 0 132 132 = 33 个模块 × 4 单位,**不带静区**):显示尺寸取 33 的整数倍,模块才落在整像素上;
+ * 静区由白卡片的 padding 提供(官网 .qr 220 = 16 边 + 188 图,这里 16 + 198,每模块 6px) */
+.dsh-skillpie-pay-qr{flex:none;box-sizing:border-box;padding:16px;display:flex;align-items:center;justify-content:center;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,12px);box-shadow:0 6px 24px rgba(31,35,41,.06)}
+.dsh-skillpie-pay-qr-img{display:block;width:198px;height:198px;image-rendering:crisp-edges}
+.dsh-skillpie-pay-qr-fallback{width:198px;padding:12px;box-sizing:border-box;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);text-align:center}
+.dsh-skillpie-pay-scan{margin:0 0 2px;font-size:16px;line-height:24px;font-weight:600}
+.dsh-skillpie-pay-status{display:flex;align-items:center;justify-content:flex-start;gap:6px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-pay-order{margin-top:10px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);word-break:break-all}
+.dsh-skillpie-pay-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:12px}
+.dsh-skillpie-pay-actions .dsh-skillpie-button{border:0;background:transparent;color:var(--dsw-alias-label-secondary);height:28px;padding:0 10px}
+.dsh-skillpie-pay-actions .dsh-skillpie-button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 /* 下拉菜单照宿主 Menu 的观感:半透明面 + 毛玻璃 + 发丝描边投影(深色主题描边用 l3) */
 .dsh-skillpie-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:100;min-width:144px;padding:4px;display:flex;flex-direction:column;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-menu-surface-fill,var(--dsw-alias-bg-overlay));backdrop-filter:var(--dsw-menu-backdrop-filter,none);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent,0 0 0 .5px var(--dsw-alias-border-l1),0 4px 16px rgba(0,0,0,.08))}
 body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--dsw-alias-border-l3)}
@@ -474,19 +664,24 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
 .dsh-skillpie-link{background:none;border:0;padding:0;color:var(--dsw-alias-state-business-primary);font:inherit;font-size:12px;text-decoration:none;cursor:pointer;white-space:nowrap}
 .dsh-skillpie-link:hover{text-decoration:underline}
 .dsh-skillpie-link-strong{font-weight:500}
-.dsh-skillpie-cards{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
-.dsh-skillpie-card{position:relative;display:flex;align-items:center;gap:14px;margin:0 -8px;padding:8px;border-radius:var(--dsw-radius-xl)}
+/* 主列表两列卡片(与「最近收录」小卡同观感:描边 + 一层底色);窄栏单列 */
+.dsh-skillpie-cards{box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+@container (max-width:640px){.dsh-skillpie-cards{grid-template-columns:1fr}}
+.dsh-skillpie-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;margin:0;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1)}
 .dsh-skillpie-card:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.dsh-skillpie-card-main{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
-.dsh-skillpie-card-title{display:flex;align-items:flex-start;gap:8px;min-width:0}
-.dsh-skillpie-card-lead{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
-.dsh-skillpie-card-title>.dsh-skillpie-card-end{margin-top:-3px}
-.dsh-skillpie-card-title>.dsh-skillpie-card-end .dsh-skillpie-tag{margin-top:4px}
+.dsh-skillpie-card-main{display:flex;flex:1;flex-direction:column;gap:6px;min-width:0}
+.dsh-skillpie-card-title{display:flex;align-items:center;gap:8px;min-width:0}
+.dsh-skillpie-card-lead{display:flex;flex:1;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
+.dsh-skillpie-card-title>.dsh-skillpie-card-end{margin-top:0}
+.dsh-skillpie-card-title>.dsh-skillpie-card-end .dsh-skillpie-tag{margin-top:0}
+/* 名字拿标题行的剩余宽度(与已购标签、操作按钮同行),超长省略 */
+.dsh-skillpie-card-name{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 卡内所有文字单行省略(标题名、调用标签、作者名、简介两行),互不挤压、不换行 */
 .dsh-skillpie-card-name{padding:0;border:0;background:none;font:inherit;font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary);cursor:pointer;text-align:left;overflow-wrap:anywhere}
 .dsh-skillpie-card-name::after{content:'';position:absolute;inset:0;border-radius:var(--dsw-radius-xl)}
 .dsh-skillpie-card-name:focus-visible{outline:none}
 .dsh-skillpie-card-name:focus-visible::after{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
-.dsh-skillpie-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;font-size:13px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
+.dsh-skillpie-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
 .dsh-skillpie-meta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dsh-skillpie-card-end{position:relative;z-index:1;display:inline-flex;flex:none;align-items:center;gap:8px}
 .dsh-skillpie-tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;font-size:11px;line-height:18px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);white-space:nowrap}
@@ -496,6 +691,9 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
 /* 调用标签(/skillpie)、作者头像、带标签的一行元信息 */
 .dsh-skillpie-invoke{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;font-family:var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:11px;line-height:18px;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-layer-2);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .dsh-skillpie-meta-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-card .dsh-skillpie-meta-row,.dsh-skillpie-rail-card .dsh-skillpie-meta-row{flex-wrap:nowrap;gap:6px}
+.dsh-skillpie-card .dsh-skillpie-meta-row>.dsh-skillpie-tag,.dsh-skillpie-rail-card .dsh-skillpie-meta-row>.dsh-skillpie-tag{flex:none}
+.dsh-skillpie-card .dsh-skillpie-meta-row>.dsh-skillpie-stats,.dsh-skillpie-rail-card .dsh-skillpie-meta-row>.dsh-skillpie-stats{flex:none}
 .dsh-skillpie-stats{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .dsh-skillpie-meta-sep{color:var(--dsw-alias-label-tertiary)}
 .dsh-skillpie-author{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
@@ -513,16 +711,12 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
 .dsh-skillpie-rail-card{position:relative;box-sizing:border-box;flex:0 0 calc((100% - 24px) / 3);min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);scroll-snap-align:start}
 @container (max-width:760px){.dsh-skillpie-rail-card{flex-basis:calc((100% - 12px) / 2)}}
 @container (max-width:520px){.dsh-skillpie-rail-card{flex-basis:100%}}
-/* 小卡各行不换行:名字单行省略、按钮与标题精确垂直居中;小字行(标签 · 作者 · 下载 · 赞)超出时作者名省略;简介固定两行高 */
+/* 小卡:标题行按钮与名字精确垂直居中;其余(单行省略、小字行不换行、简介两行)与主列表卡共用上面的规则 */
 .dsh-skillpie-rail-card .dsh-skillpie-card-title{align-items:center}
 .dsh-skillpie-rail-card .dsh-skillpie-card-title>.dsh-skillpie-card-end{margin-top:0}
 .dsh-skillpie-rail-card .dsh-skillpie-card-title>.dsh-skillpie-card-end .dsh-skillpie-tag{margin-top:0}
 .dsh-skillpie-rail-card .dsh-skillpie-card-lead{flex-wrap:nowrap}
-.dsh-skillpie-rail-card .dsh-skillpie-card-name{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dsh-skillpie-rail-card .dsh-skillpie-meta-row{flex-wrap:nowrap;gap:6px}
-.dsh-skillpie-rail-card .dsh-skillpie-meta-row>.dsh-skillpie-tag{flex:none}
-.dsh-skillpie-rail-card .dsh-skillpie-meta-row>.dsh-skillpie-stats{flex:none}
-.dsh-skillpie-rail-card .dsh-skillpie-desc{-webkit-line-clamp:2;min-height:36px}
+.dsh-skillpie-card .dsh-skillpie-desc,.dsh-skillpie-rail-card .dsh-skillpie-desc{min-height:36px}
 .dsh-skillpie-muted{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary)}
 .dsh-skillpie-state{display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 0;text-align:center}
 .dsh-skillpie-state-title{margin:0;font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary)}
@@ -573,6 +767,19 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
 .dsh-skillpie-selectbox-field{width:100%}
 .dsh-skillpie-selectbox-field>.dsh-skillpie-select{width:100%;height:30px;border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1)}
 .dsh-skillpie-error{font-size:13px;line-height:20px;color:var(--dsw-alias-state-error-primary)}
+.dsh-skillpie-dialog--sm{width:min(440px,100%)}
+.dsh-skillpie-buy{display:flex;flex-direction:column;gap:12px}
+.dsh-skillpie-buy-card{display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-buy-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-buy-value{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-buy-value>svg{flex:none}
+.dsh-skillpie-buy-cost{font-size:16px;font-weight:600}
+.dsh-skillpie-buy-divider{height:1px;margin:2px 0;background:var(--dsw-alias-border-l1)}
+.dsh-skillpie-buy-wallet{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-state-success-tertiary);color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-buy-wallet--short{background:var(--dsw-alias-state-error-tertiary)}
+.dsh-skillpie-buy-member{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 12px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label);font-size:13px;line-height:18px}
+.dsh-skillpie-buy-member>.dsh-skillpie-button{border:0;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-brand-primary-invert)}
+.dsh-skillpie-buy-member>.dsh-skillpie-button:hover:not(:disabled){background:var(--dsw-alias-state-warn-secondary)}
 .dsh-skillpie-dialog-done{display:flex;flex-direction:column;gap:8px;padding:8px 0 16px;font-size:14px;line-height:22px;color:var(--dsw-alias-label-secondary)}
 `
     function installStyles(doc) {
@@ -590,6 +797,16 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       h('path', { d: 'M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3', strokeLinecap: 'round', strokeLinejoin: 'round' }))
     const ICON_BACK = h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'aria-hidden': 'true' },
       h('path', { d: 'M10 3L5 8l5 5', strokeLinecap: 'round', strokeLinejoin: 'round' }))
+    // 「N积分」按钮前的解锁图标(开锁:锁梁打开 + 圆角锁体),与 SEARCH/BACK 同一套 16 视窗 1.5 描边
+    const ICON_UNLOCK = h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'aria-hidden': 'true' },
+      h('rect', { x: 3, y: 7, width: 10, height: 7, rx: 1.5 }),
+      h('path', { d: 'M5.5 7V4.5a2.5 2.5 0 0 1 5 0', strokeLinecap: 'round' }))
+    const ICON_CROWN = h('svg', { className: 'dsh-skillpie-wallet-icon', width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+      h('path', { d: 'M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-1.6 10H4.6L3 8z', fill: 'currentColor' }),
+      h('rect', { x: 4.6, y: 18.6, width: 14.8, height: 2.2, rx: 1.1, fill: 'currentColor' }))
+    const ICON_POINTS = h('svg', { className: 'dsh-skillpie-wallet-icon', width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+      h('circle', { cx: 12, cy: 12, r: 10, fill: '#f59e0b' }),
+      h('path', { d: 'M15.2 8.6c-.5-.9-1.6-1.4-3.2-1.4-1.9 0-3.1.8-3.1 2.1 0 1.2 1 1.7 2.8 2.1l1.2.3c1.2.3 1.6.6 1.6 1.2 0 .8-.8 1.3-2.1 1.3-1.4 0-2.3-.5-2.8-1.5l-1.6.9c.7 1.3 2 2 4.4 2 2.3 0 3.7-1 3.7-2.6 0-1.2-.8-1.8-2.8-2.2l-1.3-.3c-1.1-.3-1.5-.5-1.5-1.1 0-.7.7-1.1 1.8-1.1 1.1 0 1.9.4 2.3 1.2l1.6-.9zM12.9 6h-1.8v2h1.8V6zm0 10h-1.8v2h1.8v-2z', fill: '#fff' }))
     const ICON_CHEVRON = h('svg', { className: 'dsh-skillpie-account-chevron', width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'aria-hidden': 'true' },
       h('path', { d: 'M4 6l4 4 4-4', strokeLinecap: 'round', strokeLinejoin: 'round' }))
     // 排序下拉框自绘的下拉箭头:select 关掉原生外观后由容器绝对定位在右侧,与文字留出间距
@@ -626,13 +843,14 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       return h('code', { className: 'dsh-skillpie-invoke', title: T('invokeHint', { cmd }) }, cmd)
     }
 
-    /** 卡片 / 详情 / 最近收录共用:已安装 → ¥价格解锁 → 安装。 */
+    /** 卡片 / 详情 /最近收录共用:已安装 → 🔓N积分 → 安装。 */
     function SkillAction({ skill, view, onInstall, small = true }) {
       const paid = !skill.isFree && Number(skill.price) > 0
       const className = `dsh-skillpie-button dsh-skillpie-button-primary${small ? ' dsh-skillpie-button-sm' : ''}`
       if (view.installed) return h(Tag, { tone: 'done' }, T('installedTag'))
       if (paid && view.purchased === false) {
-        return h('button', { type: 'button', className, disabled: view.busy, onClick: () => onInstall(skill) }, T('unlockInstall', { price: PRICE(skill.price) }))
+        return h('button', { type: 'button', className, disabled: view.busy, 'aria-label': T('unlockInstallAria', { price: PRICE(skill.price) }), onClick: () => onInstall(skill) },
+          ICON_UNLOCK, T('unlockInstall', { price: PRICE(skill.price) }))
       }
       return h('button', { type: 'button', className, disabled: view.busy, onClick: () => onInstall(skill) }, T(view.busy ? 'installing' : 'install'))
     }
@@ -661,26 +879,23 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         date && DATE(skill.updatedAt) ? h('span', null, T('updatedAt', { date: DATE(skill.updatedAt) })) : null)
     }
 
-    /** 卡片 / 详情共用的标签:已购、精选;价格不单独标(「解锁安装 ¥x.xx」按钮里已带),「免费」也不标。 */
-    function cardTags(skill, view) {
-      return [
-        view?.purchased ? h(Tag, { key: 'purchased' }, T('purchased')) : null,
-        skill.isFeatured ? h(Tag, { key: 'featured', tone: 'feature' }, T('featured')) : null,
-      ]
+    /** 卡片标题里的技能名:单行,放不下时省略。 */
+    function SkillName({ skill, onOpen }) {
+      return h('button', { type: 'button', className: 'dsh-skillpie-card-name', onClick: () => onOpen(skill), title: skill.description || '' }, skill.name)
     }
 
     /**
-     * 一行技能卡片。标题行 = 技能名 + 调用标签 + 标签 … 操作按钮(与标题垂直居中);
-     * 作者 · 下载 · 点赞用小字紧随标题行其下作次要信息,再往下是简介(与「发现」同结构)。
+     * 主列表里的一张技能卡(两列)。标题行 = 技能名(… 已购标签) … 操作按钮(与名字垂直居中);
+     * 不显示精选标签和 /xxx 调用名标签(用户要求;调用指令只在详情页和已安装列表里给)。
+     * 作者 · 下载 · 点赞用小字紧随标题行其下作次要信息,再往下是两行简介;与「最近收录」小卡同结构。
      */
     function SkillCard({ skill, view, onOpen, onInstall }) {
       return h('li', { className: 'dsh-skillpie-card', 'data-skill-name': skill.normalizedName },
         h('div', { className: 'dsh-skillpie-card-main' },
           h('div', { className: 'dsh-skillpie-card-title' },
             h('div', { className: 'dsh-skillpie-card-lead' },
-              h('button', { type: 'button', className: 'dsh-skillpie-card-name', onClick: () => onOpen(skill), title: skill.description || '' }, skill.name),
-              h(InvokeLabel, { skill }),
-              cardTags(skill, view)),
+              h(SkillName, { skill, onOpen }),
+              view.purchased ? h(Tag, null, T('purchased')) : null), // 已购标签保留(用户只要求去掉精选与调用名);精选标签不再显示
             h('div', { className: 'dsh-skillpie-card-end' }, h(SkillAction, { skill, view, onInstall }))),
           h(MetaRow, { skill }),
           skill.description ? h('div', { className: 'dsh-skillpie-desc', title: skill.description }, skill.description) : null))
@@ -688,7 +903,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
 
     /**
      * 「最近收录」横向栏里的一张卡(三张一屏)。窄卡里每行都不换行:标题行只有名字(超长省略)+ 按钮,
-     * 价格 / 精选标签挪到小字行最前,简介固定占两行 —— 三张卡结构一致、等高,短的也不会在底部留白。
+     * 小字行是作者 · 下载 · 赞,简介固定占两行 —— 三张卡结构一致、等高,短的也不会在底部留白。不显示精选标签。
      * 小卡不放调用指令,列表卡和详情页才有。
      */
     function RailCard({ skill, view, onOpen, onInstall }) {
@@ -697,7 +912,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           h('div', { className: 'dsh-skillpie-card-lead' },
             h('button', { type: 'button', className: 'dsh-skillpie-card-name', onClick: () => onOpen(skill), title: skill.description || '' }, skill.name)),
           h('div', { className: 'dsh-skillpie-card-end' }, h(SkillAction, { skill, view, onInstall }))),
-        h(MetaRow, { skill, date: false, category: false, tags: cardTags(skill, view) }),
+        h(MetaRow, { skill, date: false, category: false }),
         skill.description ? h('div', { className: 'dsh-skillpie-desc', title: skill.description }, skill.description) : null)
     }
 
@@ -784,7 +999,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         h('div', { className: 'dsh-skillpie-head' },
           h('h2', { className: 'dsh-skillpie-title' }, skill.name),
           h(InvokeLabel, { skill }),
-          cardTags(skill, view),
+          view?.purchased ? h(Tag, null, T('purchased')) : null, // 精选标签不再展示(卡片、详情页都去掉了)
           h('div', { className: 'dsh-skillpie-spacer' }),
           action),
         h(MetaRow, { skill, date: false, version: false }),
@@ -1055,7 +1270,393 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           h('div', { className: 'dsh-skillpie-dialog-foot' }, foot)))
     }
 
-    function AccountMenu({ user, onLogout, onOpenSite }) {
+    /** 付款倒计时 mm:ss;超过一小时就显示 hh:mm:ss。 */
+    function countdownText(ms) {
+      const total = Math.max(0, Math.ceil(ms / 1000))
+      const pad = (n) => String(n).padStart(2, '0')
+      const h = Math.floor(total / 3600)
+      const m = Math.floor((total % 3600) / 60)
+      const s = total % 60
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
+    }
+
+    /** 会员权益行:「每日免费下载 20 次,智能克隆 不限次」。 */
+    function quotaText(n) {
+      return n === null || n === undefined ? T('payUnlimited') : T('payTimes', { n })
+    }
+
+    /**
+     * 充值 / 开通会员弹窗(微信支付,不离开插件)。
+     * 选档 → 宿主向站点下单 → 页内显示站点签发的支付二维码 → 轮询订单状态,PAID 即刷新账户并提示。
+     * 会员档位表优先用站点 /api/membership 下发的 tiers(价格以站点为准),没拿到时退回宿主镜像;
+     * 按钮文案照官网规则:未开通 → 开通;更高档 → 升级(补差价);同档 → 续费;更低档 → 禁用。
+     * 关掉弹窗不取消订单:进行中的付款记在 flow(sessionStorage),条幅上留「继续付款」入口,切 tab 回来接着付。
+     */
+    function PayDialog({ mode, user, initialTier, onClose, onPaid, onOpenExternal, resume, onFlowChange }) {
+      const isMember = mode === 'member'
+      // 进行中的付款既写 sessionStorage(切 tab 回来能续上)也回报给父级(条幅上留「继续付款」入口)
+      const setFlowEntry = (entry) => { writeFlow(entry); onFlowChange?.(entry) }
+      const [step, setStep] = useState(resume ? 'pay' : 'choose') // choose | pay
+      const [packages, setPackages] = useState(null)
+      const [tiers, setTiers] = useState(null)
+      const [membership, setMembership] = useState(undefined) // undefined = 还没回来;null = 没有
+      const [selected, setSelected] = useState(isMember ? (initialTier || 'GOLD') : 'sp100')
+      const [order, setOrder] = useState(resume?.order ?? null)
+      const [payState, setPayState] = useState(resume ? 'waiting' : 'idle') // idle | creating | waiting | expired | error
+      const [error, setError] = useState('')
+      const [qrBroken, setQrBroken] = useState(false)
+      const [now, setNow] = useState(Date.now())
+      const [membershipTick, setMembershipTick] = useState(0)
+      const dialogRef = useRef(null)
+      const seq = useRef(0)
+      // 「续付」只在挂载那一刻有意义:下单后父级会立刻把订单记进 flow,resume 随之变真——
+      // 首轮查单的时机要看挂载时是不是续付,不能每次 effect 跑都重新读 resume(否则刚下的单会立刻查一次)
+      const resumedOnMount = useRef(Boolean(resume))
+      useEffect(() => () => { seq.current += 1 }, [])
+      // 聚焦对话框;Esc 关闭
+      useEffect(() => {
+        dialogRef.current?.focus()
+        const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [onClose])
+      // 倒计时每秒走一格(只在等付款时)
+      useEffect(() => {
+        if (payState !== 'waiting' || !order?.expiresAt) return undefined
+        setNow(Date.now())
+        const timer = setInterval(() => setNow(Date.now()), 1000)
+        return () => clearInterval(timer)
+      }, [payState, order?.expiresAt])
+      // 档位表:充值拿宿主镜像;会员拿站点下发的 tiers(含当前等级)
+      useEffect(() => {
+        let cancelled = false
+        if (isMember) {
+          api('membership').then((data) => {
+            if (cancelled) return
+            const info = data.membership
+            setMembership(info ?? null)
+            const list = Array.isArray(info?.tiers) ? info.tiers : []
+            setTiers(list.length ? list : null)
+          }).catch(() => { if (!cancelled) { setMembership(null); setTiers(null) } })
+        } else {
+          api('recharge-packages').then((data) => { if (!cancelled) setPackages(Array.isArray(data.packages) ? data.packages : []) }).catch(() => { if (!cancelled) setPackages([]) })
+        }
+        return () => { cancelled = true }
+      }, [isMember, membershipTick])
+      // 等付款:每 5s 查一次订单状态(照官网节奏),窗口回到前台立刻查;PAID → 刷新账户
+      useEffect(() => {
+        if (payState !== 'waiting' || !order) return undefined
+        const orderNo = order.orderNo
+        let cancelled = false
+        let timer = null
+        let inFlight = false
+        const tick = async () => {
+          if (cancelled || inFlight) return
+          if (order.expiresAt && Date.now() > new Date(order.expiresAt).getTime()) {
+            setFlowEntry(null); setPayState('expired'); return
+          }
+          inFlight = true
+          let repeat = true
+          try {
+            const data = await api('order-status', { orderNo })
+            if (cancelled) return
+            if (data.status === 'PAID') {
+              repeat = false
+              setFlowEntry(null)
+              setPayState('idle')
+              onPaid(isMember ? 'member' : 'points')
+              onClose()
+              return
+            }
+            if (data.status === 'CANCELLED') { repeat = false; setFlowEntry(null); setPayState('expired') }
+          } catch (failure) {
+            if (!cancelled && failure.code !== 'NETWORK') { repeat = false; setFlowEntry(null); setError(failure.message); setPayState('error') }
+          } finally { inFlight = false }
+          if (repeat && !cancelled) timer = setTimeout(tick, PAY_TICK_MS)
+        }
+        const onFocus = () => { if (timer) { clearTimeout(timer); timer = null }; tick() }
+        timer = setTimeout(tick, resumedOnMount.current ? 0 : 1500)
+        window.addEventListener('focus', onFocus)
+        return () => { cancelled = true; if (timer) clearTimeout(timer); window.removeEventListener('focus', onFocus) }
+      }, [payState, order?.orderNo])
+      const submit = async () => {
+        setError('')
+        setQrBroken(false)
+        setPayState('creating')
+        const current = ++seq.current
+        try {
+          const data = isMember ? await api('membership-create', { tier: selected }) : await api('recharge-create', { packageId: selected })
+          if (current !== seq.current) return
+          const entry = { type: 'pay', mode, orderNo: data.order.orderNo, order: data.order, startedAt: Date.now() }
+          setFlowEntry(entry)
+          setOrder(data.order)
+          setPayState('waiting')
+          setStep('pay')
+        } catch (failure) {
+          if (current !== seq.current) return
+          setError(failure.code === 'NETWORK' ? T('errorNetwork') : failure.message)
+          setPayState('error')
+        }
+      }
+      const cancelOrder = async () => {
+        if (order) { try { await api('order-cancel', { orderNo: order.orderNo }) } catch { /* 站点没取消成功也不影响本地放下 */ } }
+        setFlowEntry(null)
+        setOrder(null)
+        setQrBroken(false)
+        setError('')
+        setPayState('idle')
+        setStep('choose')
+        if (isMember) setMembershipTick((n) => n + 1)
+      }
+      const tierRank = { GOLD: 1, PLATINUM: 2, DIAMOND: 3 }
+      // 站点对没有会员的用户回 level: "NONE"(真机实测),不是 null —— 按档位表里有的才算一个等级
+      const levelOf = (info) => { const key = String(info?.level ?? '').toUpperCase(); return tierRank[key] ? key : '' }
+      const currentLevel = isMember && membership?.active ? levelOf(membership) : ''
+      const currentPrice = currentLevel ? (tiers || []).find((item) => item.tier === currentLevel)?.price : 0
+      /** 官网规则:未开通→开通;更高档→升级(补差价);同档→续费;更低档→禁用。 */
+      const tierAction = (item) => {
+        const price = Number(item.price) || 0
+        const perYear = T('payPerYear')
+        if (!currentLevel) return { text: T('payActionOpen', { price, perYear }), disabled: false }
+        const diff = (tierRank[item.tier] || 0) - (tierRank[currentLevel] || 0)
+        if (diff > 0) return { text: T('payActionUpgrade', { price: price - (Number(currentPrice) || 0), perYear }), disabled: false }
+        if (diff === 0) return { text: T('payActionRenew', { price, perYear }), disabled: false }
+        return { text: T('payActionLower'), disabled: true }
+      }
+      const title = isMember ? T('payMemberTitle') : T('payRechargeTitle')
+      const expiresMs = order?.expiresAt ? new Date(order.expiresAt).getTime() - now : 0
+      const waiting = payState === 'waiting'
+      const busy = payState === 'creating'
+      let content
+      if (step === 'choose') {
+        if (isMember) {
+          const list = tiers || Object.entries(MEMBERSHIP_TIERS_FALLBACK).map(([tier, item]) => ({ tier, ...item }))
+          content = [
+            membership === undefined
+              ? h('p', { className: 'dsh-skillpie-muted' }, SPINNER, T('payLoading'))
+              : h('p', { className: 'dsh-skillpie-muted' }, currentLevel
+                ? T('payCurrent', { label: membership.label || currentLevel, date: new Date(membership.expiresAt).toLocaleDateString() })
+                : levelOf(membership) ? T('payCurrentExpired', { label: membership.label || levelOf(membership) }) : null),
+            h('div', { className: 'dsh-skillpie-tiers', role: 'radiogroup', 'aria-label': title },
+              list.map((item) => {
+                const rank = tierRank[item.tier] || 0
+                const action = tierAction(item)
+                const active = selected === item.tier || (!selected && rank === 1)
+                return h('button', {
+                  key: item.tier,
+                  type: 'button',
+                  className: `dsh-skillpie-tier${active ? ' dsh-skillpie-tier--active' : ''}`,
+                  role: 'radio',
+                  'aria-checked': active ? 'true' : 'false',
+                  'data-tier': item.tier,
+                  disabled: action.disabled,
+                  onClick: () => setSelected(item.tier),
+                },
+                  h('span', { className: 'dsh-skillpie-tier-name' }, item.label || item.tier),
+                  h('span', { className: 'dsh-skillpie-tier-price' }, `¥${Number(item.price) || 0}`, h('small', null, T('payPerYear'))),
+                  Number(item.originalPrice) > Number(item.price)
+                    ? h('span', { className: 'dsh-skillpie-tier-original' }, `¥${Number(item.originalPrice)}`)
+                  : null,
+                  h('span', { className: 'dsh-skillpie-tier-benefits' },
+                    T('payBenefits', { download: quotaText(item.downloadQuota), clone: quotaText(item.cloneQuota) }),
+                    item.agentGrant ? ` · ${T('payBenefitAgent')}` : ''),
+                  h('span', { className: `dsh-skillpie-tier-action${action.disabled ? ' dsh-skillpie-tier-action--disabled' : ''}` }, action.text))
+              })),
+            error ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, error) : null,
+          ]
+        } else {
+          content = [
+            h('p', { className: 'dsh-skillpie-muted' }, T('rechargeHint')),
+            packages === null ? h('p', { className: 'dsh-skillpie-muted' }, SPINNER, T('payLoading'))
+              : packages.length === 0 ? h('p', { className: 'dsh-skillpie-muted' }, T('errorNetwork'))
+                : h('div', { className: 'dsh-skillpie-tiers', role: 'radiogroup', 'aria-label': title },
+                  packages.map((pkg) => {
+                    const active = selected === pkg.id
+                    return h('button', {
+                      key: pkg.id,
+                      type: 'button',
+                      className: `dsh-skillpie-tier${active ? ' dsh-skillpie-tier--active' : ''}`,
+                      role: 'radio',
+                      'aria-checked': active ? 'true' : 'false',
+                      'data-package': pkg.id,
+                      onClick: () => setSelected(pkg.id),
+                    },
+                      pkg.badge ? h('span', { className: 'dsh-skillpie-tier-badge' }, pkg.badge) : null,
+                      h('span', { className: 'dsh-skillpie-tier-name' }, count(pkg.points), h('small', null, T('payPointsUnit'))),
+                      h('span', { className: 'dsh-skillpie-tier-price' }, `¥${pkg.price}`),
+                      pkg.bonus > 0 ? h('span', { className: 'dsh-skillpie-tier-benefits' }, T('payBonus', { n: count(pkg.bonus) })) : null)
+                  })),
+            error ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, error) : null,
+          ]
+        }
+      } else {
+        // 付款页:码在左,右栏照官网 pay 页的层级(标题 → 大号金额 → 说明 → 状态 → 操作,文字居左);
+        // 图加载不出来(CSP 挡了跨源图片)就给「在浏览器打开支付页」
+        content = [
+          order
+            ? h('div', { className: 'dsh-skillpie-pay' },
+                // 二维码卡片必须是纯白底:与网关 SVG 自带的 <rect fill="white"> 同色,深色主题下也不例外(白底是扫码媒体的物理要求,不是装饰色;
+                // 主题里没有「恒为纯白」的 token——brand-primary-invert 在深色下是 #f9fafb、浅色下是黑色——所以这个颜色写在 inline style 里,不进样式表)
+                h('div', { className: 'dsh-skillpie-pay-qr', style: { background: '#fff' } },
+                  order.payQrcodeUrl && !qrBroken
+                    ? h('img', { className: 'dsh-skillpie-pay-qr-img', src: order.payQrcodeUrl, alt: T('payScanTitle'), referrerPolicy: 'no-referrer', onError: () => setQrBroken(true) })
+                    : h('div', { className: 'dsh-skillpie-pay-qr-fallback' }, T('payQrBroken'))),
+                h('div', { className: 'dsh-skillpie-pay-meta' },
+                  h('p', { className: 'dsh-skillpie-muted' }, T('payScanTitle')),
+                  h('div', { className: 'dsh-skillpie-pay-amount' }, `¥${order.amount}`),
+                  isMember
+                    ? h('p', { className: 'dsh-skillpie-pay-gain' }, T('payScanGainMember', { label: order.tierLabel || order.tier || '' }))
+                    : h('p', { className: 'dsh-skillpie-pay-gain' }, order.bonus > 0 ? T('payScanGainBonus', { points: count(order.points), bonus: count(order.bonus) }) : T('payScanGain', { points: count(order.points) })),
+                  h('p', { className: 'dsh-skillpie-pay-scan' }, T('payScanDone')),
+                  waiting
+                    ? h('div', { className: 'dsh-skillpie-pay-status' }, SPINNER, T('payWaiting'))
+                    : h('div', { className: 'dsh-skillpie-pay-status' }, T('payScanHint')),
+                  h('div', { className: 'dsh-skillpie-pay-order' }, expiresMs > 0 ? `${order.orderNo} · ${T('payExpiresIn', { time: countdownText(expiresMs) })}` : order.orderNo),
+                  payState === 'expired'
+                    ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, T('payExpired'))
+                    : payState === 'error'
+                      ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, error)
+                      : null,
+                  h('div', { className: 'dsh-skillpie-pay-actions' },
+                    order.payUrl
+                      ? h('button', { type: 'button', className: 'dsh-skillpie-button', onClick: () => onOpenExternal(order.payUrl) }, T('payOpenBrowser'))
+                      : null,
+                    h('button', { type: 'button', className: 'dsh-skillpie-button', onClick: cancelOrder }, T('payCancel')))))
+            : h('p', { className: 'dsh-skillpie-muted' }, SPINNER, T('payLoading')),
+        ]
+      }
+      const foot = [
+        h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', onClick: onClose }, step === 'pay' ? T('payLater') : T('dismiss')),
+        h('div', { className: 'dsh-skillpie-spacer' }),
+      ]
+      if (step === 'choose') {
+        const chosen = isMember
+          ? (tiers || []).find((item) => item.tier === selected) || Object.entries(MEMBERSHIP_TIERS_FALLBACK).find(([tier]) => tier === selected)?.[1]
+          : (packages || []).find((pkg) => pkg.id === selected)
+        const action = isMember && chosen ? tierAction(chosen) : null
+        foot.push(h('button', {
+          type: 'button',
+          className: 'dsh-skillpie-button dsh-skillpie-button-primary',
+          disabled: busy || !chosen || action?.disabled === true,
+          'aria-busy': busy ? 'true' : 'false',
+          onClick: submit,
+        }, busy ? SPINNER : null, busy ? T('payCreating') : isMember ? (action?.text ?? T('payActionOpen', { price: Number(chosen?.price) || 0, perYear: T('payPerYear') })) : T('payActionTopup', { price: Number(chosen?.price) || 0 })))
+      } else if (step === 'pay' && waiting) {
+        foot.push(h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-primary', onClick: () => { if (order) { setFlowEntry({ type: 'pay', mode, orderNo: order.orderNo, order, startedAt: Date.now() }); onClose() } } }, T('payKeepWaiting')))
+      }
+      return h('div', { className: 'dsh-skillpie-overlay', onMouseDown: (event) => { if (event.target === event.currentTarget && !busy) onClose() } },
+        h('div', { className: 'dsh-skillpie-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsh-skillpie-pay-title', ref: dialogRef, tabIndex: -1 },
+          h('div', { className: 'dsh-skillpie-dialog-head' },
+            h('h2', { id: 'dsh-skillpie-pay-title', className: 'dsh-skillpie-dialog-title' }, title),
+            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-icon', 'aria-label': T('dismiss'), title: T('dismiss'), disabled: busy, onClick: onClose }, '×')),
+          h('div', { className: 'dsh-skillpie-dialog-body' }, content),
+          h('div', { className: 'dsh-skillpie-dialog-foot' }, foot)))
+    }
+
+    /** 会员档位高低(与 PayDialog 同序),用来判断「当前会员是否已覆盖这个技能」。 */
+    const TIER_RANK = { GOLD: 1, PLATINUM: 2, DIAMOND: 3 }
+
+    /**
+     * 解锁付费技能的确认弹窗(照官网 PurchaseConfirmDialog 的结构,全程不离开插件):
+     * 灰卡「技能名称 / 消耗 N 积分」→ 余额块(当前余额 / 购后余额,不够时红底并引导充值)→ 会员引导条 →「确认解锁」。
+     * 「确认解锁」调宿主 purchase:扣积分并安装一次完成(会员覆盖的技能走不到这里——面板先试装过)。
+     * 本地余额是旧的、站点扣款时才发现不够:按站点回的余额算差额并重取账户。
+     */
+    function UnlockDialog({ skill, user, onClose, onDone, onRefresh, onNeedLogin, onOpenPay }) {
+      const price = Number(skill?.price) || 0
+      const balance = Number.isFinite(user?.skillPoints) ? Math.trunc(user.skillPoints) : null
+      const after = balance === null ? null : balance - price
+      const short = after !== null && after < 0
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+      const [shortBy, setShortBy] = useState(null) // 站点扣款时才发现余额不够:差额(null = 没发生)
+      const [memberPick, setMemberPick] = useState(null) // { tier, label }:能覆盖此技能的最低会员档;null = 不引导
+      const dialogRef = useRef(null)
+      const seq = useRef(0)
+      useEffect(() => () => { seq.current += 1 }, [])
+      // 聚焦对话框;Esc 关闭
+      useEffect(() => {
+        dialogRef.current?.focus()
+        const onKeyDown = (event) => { if (event.key === 'Escape' && !busy) onClose() }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [onClose, busy])
+      // 会员引导:档位表里找「能覆盖此价格、且比当前会员高」的最低档;当前会员已覆盖(或拿不到档位表)就不引导
+      useEffect(() => {
+        let cancelled = false
+        api('membership').then((data) => {
+          if (cancelled) return
+          const info = data.membership
+          const level = String(info?.level ?? '').toUpperCase()
+          const current = info?.active && TIER_RANK[level] ? TIER_RANK[level] : 0
+          const covered = level === 'DIAMOND' || (info?.maxPrice !== null && info?.maxPrice !== undefined && Number(info.maxPrice) >= price)
+          const list = Array.isArray(info?.tiers) ? info.tiers : []
+          const pick = list
+            .filter((tier) => (tier.maxPrice === null || tier.maxPrice === undefined || Number(tier.maxPrice) >= price) && (TIER_RANK[tier.tier] || 0) > current)
+            .sort((a, b) => (TIER_RANK[a.tier] || 0) - (TIER_RANK[b.tier] || 0))[0]
+          if (!(current && covered)) setMemberPick(pick ? { tier: pick.tier, label: pick.label || MEMBERSHIP_TIERS_FALLBACK[pick.tier]?.label || pick.tier } : null)
+        }).catch(() => { if (!cancelled) setMemberPick(null) })
+        return () => { cancelled = true }
+      }, [price])
+
+      const confirm = async () => {
+        if (busy || short) return
+        setBusy(true)
+        setError('')
+        const token = seq.current
+        try {
+          const data = await api('purchase', { id: skill.id, name: skill.normalizedName })
+          if (token !== seq.current) return
+          onDone(data, skill)
+        } catch (failure) {
+          if (token !== seq.current) return
+          if (failure.code === 'INSUFFICIENT_BALANCE') {
+            const latest = typeof failure.balance === 'number' ? failure.balance : balance
+            setShortBy(Math.max(price - (latest ?? 0), 0))
+            onRefresh()
+          } else if (failure.code === 'UNAUTHORIZED') onNeedLogin()
+          else setError(failure.code === 'NETWORK' ? T('errorNetwork') : T('buyFailed', { error: failure.message }))
+        } finally {
+          if (token === seq.current) setBusy(false)
+        }
+      }
+
+      const points = (value) => h('span', { className: 'dsh-skillpie-buy-value' }, ICON_POINTS, value)
+      const row = (label, value) => h('div', { className: 'dsh-skillpie-buy-row' }, h('span', null, label), value)
+      const walletShort = short || shortBy !== null
+      return h('div', { className: 'dsh-skillpie-overlay', onMouseDown: (event) => { if (event.target === event.currentTarget && !busy) onClose() } },
+        h('div', { className: 'dsh-skillpie-dialog dsh-skillpie-dialog--sm', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsh-skillpie-buy-title', ref: dialogRef, tabIndex: -1 },
+          h('div', { className: 'dsh-skillpie-dialog-head' },
+            h('h2', { id: 'dsh-skillpie-buy-title', className: 'dsh-skillpie-dialog-title' }, T('buyTitle')),
+            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-icon', 'aria-label': T('dismiss'), title: T('dismiss'), disabled: busy, onClick: onClose }, '×')),
+          h('div', { className: 'dsh-skillpie-dialog-body' },
+            h('div', { className: 'dsh-skillpie-buy' },
+              h('div', { className: 'dsh-skillpie-buy-card' },
+                row(T('buySkillLabel'), h('span', { className: 'dsh-skillpie-buy-value' }, skill.name)),
+                h('div', { className: 'dsh-skillpie-buy-divider' }),
+                row(T('buyCostLabel'), h('span', { className: 'dsh-skillpie-buy-value dsh-skillpie-buy-cost' }, ICON_POINTS, count(price), T('buyPointsUnit')))),
+              h('div', { className: `dsh-skillpie-buy-wallet${walletShort ? ' dsh-skillpie-buy-wallet--short' : ''}` },
+                row(T('buyBalanceLabel'), points(balance === null ? '—' : count(balance))),
+                row(T('buyAfterLabel'), points(after === null || short ? '—' : count(after))),
+                walletShort ? row(T('buyShortBy', { n: count(short ? price - balance : shortBy) }),
+                  h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-primary', disabled: busy, onClick: () => onOpenPay('points') }, T('buyRecharge'))) : null),
+              memberPick ? h('div', { className: 'dsh-skillpie-buy-member' },
+                h('span', null, T('buyMemberHint', { tier: memberPick.label })),
+                h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', disabled: busy, onClick: () => onOpenPay('member', memberPick.tier) }, T('buyMemberGo'))) : null,
+              error ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, error) : null)),
+          h('div', { className: 'dsh-skillpie-dialog-foot' },
+            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', disabled: busy, onClick: onClose }, T('cancel')),
+            h('div', { className: 'dsh-skillpie-spacer' }),
+            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-primary', disabled: busy || short, 'aria-busy': busy ? 'true' : 'false', onClick: confirm },
+              busy ? SPINNER : null, busy ? T('buyConfirming') : T('buyConfirm')))))
+    }
+
+    /**
+     * 账户区:「会员」「积分」两个入口(照官网头部)+ 头像昵称下拉。
+     * 两个入口都打开官网:会员 → 官网首页(高级会员弹窗);积分 → 官网首页(积分充值弹窗)。站点没有这两个弹窗的直达地址,
+     * 都是首页上的状态弹窗,只能落到首页。积分数来自 /api/user/me 的 skillPoints;没登录/没拿到时只显示「积分」不显示数字。
+     */
+    function AccountMenu({ user, onLogout, onOpenSite, onOpenPay }) {
       const name = T('loggedIn', { name: user?.displayName || user?.username || '' })
       const [open, setOpen] = useState(false)
       const rootRef = useRef(null)
@@ -1078,7 +1679,17 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           window.removeEventListener('blur', onBlur)
         }
       }, [open])
+      const points = Number.isFinite(user?.skillPoints) ? Math.trunc(user.skillPoints) : null
       return h('div', { className: 'dsh-skillpie-account', ref: rootRef },
+        h('div', { className: 'dsh-skillpie-wallet', role: 'group', 'aria-label': T('walletLabel') },
+          h('button', { type: 'button', className: 'dsh-skillpie-wallet-btn', title: T('memberTitle'), onClick: () => onOpenPay('member') }, ICON_CROWN, h('span', null, T('member'))),
+          h('button', {
+            type: 'button',
+            className: `dsh-skillpie-wallet-btn dsh-skillpie-wallet-btn--points${points !== null ? ' dsh-skillpie-wallet-btn--live' : ''}`,
+            title: T('pointsTitle'),
+            'aria-disabled': points !== null ? 'false' : 'true',
+            onClick: () => onOpenPay('points'),
+          }, ICON_POINTS, h('span', null, points !== null ? count(points) : T('points')))),
         h('button', { type: 'button', className: 'dsh-skillpie-account-trigger', ref: triggerRef, title: name, 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: () => setOpen(!open) },
           user?.avatarUrl ? h('img', { className: 'dsh-skillpie-avatar', src: user.avatarUrl, alt: '' }) : null,
           h('span', { className: 'dsh-skillpie-account-name' }, name),
@@ -1090,6 +1701,66 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           : null)
     }
 
+    /**
+     * 把账户区钉在宿主「插件」页 tab 行的最右侧(用户要求:会员 / 积分 / 头像昵称挪到那一行的最右边,垂直居中)。
+     * 宿主的 tab 条(`[class*=pageTabs]`)是 absolute 定位、只占内容列左半边,右半边空着;页面往下滚 80px 时宿主把
+     * 标题收起、tab 条上移(tab 条自己带 translate 过渡)。插件根在滚动流里,用文档流贴不上去,只能 fixed 定位 +
+     * 运行时量几何:滚动/尺寸变化时重量(量的是 tab 条的实时位置,过渡期间跟着走)。
+     * 量不到宿主结构(迷你桩 / 宿主改版 / 不在技能派 tab)时整块隐藏——宁可不显示,也不猜位置。
+     */
+    function AccountBar({ children }) {
+      const barRef = useRef(null)
+      useLayoutEffect(() => {
+        const bar = barRef.current
+        if (!bar || !bar.ownerDocument || !bar.closest) return undefined // 迷你桩的 ref 不挂元素
+        const doc = bar.ownerDocument
+        const win = doc.defaultView || window
+        const host = bar.closest('.dsh-skillpie')
+        const tabs = () => (host ? doc.querySelector('[class*="pageTabs"]') : null)
+        let frame = 0
+        const place = () => {
+          frame = 0
+          const el = tabs()
+          // 量不到宿主结构(不在技能派 tab / 宿主改版)就整块隐藏,不猜位置
+          const hidden = !el
+          bar.classList.toggle('dsh-skillpie-account-bar--hidden', hidden)
+          if (hidden) return
+          const row = el.getBoundingClientRect()
+          const list = el.querySelector('[role="tablist"]') || el
+          const box = list.getBoundingClientRect()
+          const panel = host.closest('[class*="tabPanel"]')
+          const right = panel ? panel.getBoundingClientRect().right : row.right
+          const style = `left:${box.right}px;top:${row.top}px;width:${Math.max(0, right - box.right)}px;height:${row.height}px`
+          if (bar.getAttribute('style') !== style) bar.setAttribute('style', style)
+        }
+        // 每一帧最多量一次(滚动/尺寸/宿主改内联 style 都走这里),rAF 里量到的是过渡中的实时位置 → tab 条上移时账户区跟着走;
+        const schedule = () => { if (!frame) frame = win.requestAnimationFrame(place) }
+        place()
+        win.addEventListener('resize', schedule)
+        doc.addEventListener('scroll', schedule, true)
+        let observer = null
+        let mo = null
+        if (typeof win.ResizeObserver !== 'undefined') {
+          observer = new win.ResizeObserver(schedule)
+          observer.observe(doc.documentElement)
+          if (host) observer.observe(host)
+        }
+        // 宿主改 tab 条的 translate/width(滚动收起)走内联 style,ResizeObserver 看不到 → 盯 style 属性变化
+        if (typeof win.MutationObserver !== 'undefined') {
+          mo = new win.MutationObserver(schedule)
+          mo.observe(doc.documentElement, { attributes: true, subtree: true, attributeFilter: ['style'] })
+        }
+        return () => {
+          if (frame) win.cancelAnimationFrame(frame)
+          win.removeEventListener('resize', schedule)
+          doc.removeEventListener('scroll', schedule, true)
+          observer?.disconnect()
+          mo?.disconnect()
+        }
+      }, [])
+      return h('div', { className: 'dsh-skillpie-account-bar', ref: barRef }, children)
+    }
+
     function SkillpieSection() {
       // 账户与目录
       const [me, setMe] = useState(null) // null = 未登录;{ user, expiresAt, loggedInAt }
@@ -1097,6 +1768,8 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       const [categories, setCategories] = useState([])
       const [installedList, setInstalledList] = useState([])
       const [installedNames, setInstalledNames] = useState([])
+      // 首次「已安装」落地之前不取列表:否则第一页是带着已安装的取回来的,剔掉后缺一截、也凑不满
+      const [installedReady, setInstalledReady] = useState(false)
       // 视图:market / installed / detail(name) / file(name)
       const [view, setView] = useState({ mode: 'market' })
       // 筛选与列表
@@ -1105,10 +1778,11 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       const [categoryId, setCategoryId] = useState('')
       const [sort, setSort] = useState('comprehensive')
       const [filter, setFilter] = useState('all')
+      const [mine, setMine] = useState(false) // 「我的发布」开关:开着时列表只看自己发布的技能,再点一次恢复
       const [reloadKey, setReloadKey] = useState(0)
       const [listing, setListing] = useState({ status: 'idle', skills: [], nextCursor: null, totalCount: 0, error: '' })
       const [busy, setBusy] = useState([])
-      // 进行中的流程:配对登录 / 等购买(sessionStorage 里恢复,插件页切 tab 会卸载)
+      // 进行中的流程:配对登录 / 等付款(sessionStorage 里恢复,插件页切 tab 会卸载)
       const [flow, setFlow] = useState(readFlow)
       const [flowState, setFlowState] = useState(readFlow ? 'waiting' : 'idle') // idle | starting | waiting | expired | error
       const [flowError, setFlowError] = useState('')
@@ -1121,6 +1795,10 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       // 本次挂载里发起的流程 key:它们的首轮轮询稍等再查;其余都是恢复的,立刻查
       const freshFlows = useRef(new Set())
       const [publishOpen, setPublishOpen] = useState(false)
+      // 充值 / 会员弹窗:null | 'points' | 'member'。关掉弹窗不取消订单,进行中的付款留在 flow 里,条幅上可「继续付款」
+      const [payOpen, setPayOpen] = useState(null)
+      const [unlockTarget, setUnlockTarget] = useState(null) // 待确认解锁的付费技能(登录后才弹)
+      const [payTier, setPayTier] = useState(null) // 解锁弹窗「去开通」预选的会员档
       // 「发布技能」:先在按钮上检查本地技能(能不能打包、技能派上有没有),检查完再弹窗;checks 是弹窗要用的逐技能结果
       const [publishPrep, setPublishPrep] = useState({ status: 'idle', checks: {} }) // idle | checking
       const prepSeq = useRef(0)
@@ -1131,8 +1809,23 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       const installedRef = useRef(installedList)
       installedRef.current = installedList
       useEffect(() => () => { prepSeq.current += 1 }, [])
-      const listKey = `${debounced}\u0000${categoryId}\u0000${sort}\u0000${filter}`
-      const flowKey = flow ? (flow.type === 'pair' ? `pair:${flow.code}` : `unlock:${flow.name}`) : ''
+      const mineOn = mine && Boolean(me?.user?.id) // 「我的发布」生效中:按作者过滤要用账户 id
+      const listKey = `${debounced}\u0000${categoryId}\u0000${sort}\u0000${filter}\u0000${mineOn ? String(me.user.id) : ''}`
+      // 列表请求参数:「我的发布」按作者过滤(这时不剔已安装——自己的技能多半本地也装着,剔了列表就是空的);
+      // 平时把已安装的剔掉(宿主取回后剔,凑不满一页会接着翻页),列表里只剩还没装的
+      const excludeInstalled = () => installedRef.current.map((skill) => skill.normalizedName)
+      const listParams = (cursor) => ({
+        query: debounced,
+        categoryId: categoryId || undefined,
+        sort,
+        filter: filter === 'all' ? undefined : filter,
+        ...(mineOn ? { ownerUserId: String(me.user.id) } : { exclude: excludeInstalled() }),
+        ...(cursor ? { cursor } : {}),
+        limit: PAGE_SIZE,
+      })
+      // 「全部」列表上一轮的结果 { key, listing }:从「我的发布」切回来时直接拿它顶上,不用再等站点
+      const listingCache = useRef(null)
+      const flowKey = flow ? (flow.type === 'pair' ? `pair:${flow.code}` : `pay:${flow.orderNo}`) : ''
       const detailName = view.mode === 'detail' || view.mode === 'file' ? view.name : ''
 
       const reloadMe = () => api('me')
@@ -1145,6 +1838,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           setInstalledNames(skills.map((skill) => skill.normalizedName))
         })
         .catch(() => {})
+        .finally(() => setInstalledReady(true))
 
       const onInstalled = (result, title) => {
         const name = result?.normalizedName
@@ -1176,19 +1870,25 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         }
       }
 
-      const startUnlock = async (target) => {
-        const name = target.name ?? target.normalizedName
-        const entry = { type: 'unlock', name, title: target.title ?? target.name ?? name, startedAt: Date.now() }
-        freshFlows.current.add(`unlock:${name}`)
-        setFlowError('')
-        writeFlow(entry)
-        setFlow(entry)
-        setFlowState('waiting')
-        try { await api('open-external', { kind: 'skill', name }) } catch (error) {
-          // 打不开官网不中断等待:条幅上另有链接兜底
-          setFlowError(error.code === 'NETWORK' ? T('errorNetwork') : error.message)
+      // 充值 / 开通会员入口:没登录先走配对登录(登录后 next.type === 'pay' 自动打开弹窗);账户还没回来时先等它
+      const openPay = (mode) => {
+        setPayTier(null)
+        const go = () => { setView({ mode: 'market' }); setPayOpen(mode) }
+        if (meLoadedRef.current) {
+          if (!me) startPair({ type: 'pay', mode })
+          else go()
+          return
         }
+        meTaskRef.current.then((account) => { if (!account) startPair({ type: 'pay', mode }); else go() })
       }
+      // 付款成功:刷新账户(积分 / 会员状态)并提示;条幅与弹窗都已收起
+      const onPaid = (kind) => {
+        setPayOpen(null)
+        reloadMe()
+        setNotice({ kind: 'success', text: T(kind === 'member' ? 'paySuccessMember' : 'paySuccessPoints') })
+      }
+      // 二维码被 CSP 挡住时:在系统浏览器里打开站点支付页(宿主只放行站点地址)
+      const openPayInBrowser = (url) => api('open-url', { url }).catch((error) => setNotice({ kind: 'error', text: error.code === 'NETWORK' ? T('errorNetwork') : error.message }))
 
       // 发布技能:没登录先走配对登录,登录后(next.type === 'publish')自动接着检查。页面刚打开账户信息还没回来时
       // 先让按钮转圈等它,再决定是去登录还是检查(不弹窗)
@@ -1229,12 +1929,26 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           })
       }
 
+      // 「我的发布」开关:开着时列表只看自己发布的技能,再点一次恢复。没登录先走配对登录(登录后 next.type === 'mine' 自动打开);
+      // 账户还没回来时先等它,再决定是去登录还是直接打开
+      const toggleMine = () => {
+        if (mine) { setMine(false); return }
+        if (meLoadedRef.current) {
+          if (!me) startPair({ type: 'mine' })
+          else setMine(true)
+          return
+        }
+        meTaskRef.current.then((account) => { if (!account) startPair({ type: 'mine' }); else setMine(true) })
+      }
+
       const handleInstallError = async (error, skill) => {
-        const next = { name: skill.normalizedName, title: skill.name }
+        const next = { type: 'unlock', name: skill.normalizedName, title: skill.name, id: skill.id, price: skill.price }
         if (error.code === 'UNAUTHORIZED') { setMe(null); await startPair(next); return }
         if (error.code === 'NEED_PURCHASE') {
-          if (!me) await startPair(next)
-          else await startUnlock({ ...next, price: skill.price })
+          // 账户还没回来先等它,别把已登录用户送去配对登录;没登录先登录(登录后接着弹解锁确认)
+          const account = meLoadedRef.current ? me : await meTaskRef.current
+          if (!account) await startPair(next)
+          else await openUnlock(skill)
           return
         }
         if (error.code === 'DOWNLOAD_LIMITED') {
@@ -1244,6 +1958,30 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         setNotice({ kind: 'error', text: error.code === 'NETWORK' ? T('errorNetwork') : T('errorGeneric', { error: error.message }) })
       }
 
+      // 付费未解锁:弹插件内的解锁确认(扣积分并安装,不跳官网);已安装列表的「更新」拿不到 id/价格,先补查详情
+      const openUnlock = async (skill) => {
+        const full = skill.id ? skill : await api('detail', { name: skill.normalizedName })
+          .then((data) => ({ ...skill, id: data.detail?.id, price: data.detail?.price ?? skill.price, name: data.detail?.name ?? skill.name }))
+          .catch(() => skill)
+        setUnlockTarget(full)
+      }
+      // 登录前点的是付费技能的「N积分」:登录后先试装(会员覆盖的直接装上),没权限再弹解锁确认
+      const unlockAfterLogin = (target) => {
+        api('install', { name: target.name })
+          .then((data) => onInstalled(data.result, target.title))
+          .catch((error) => {
+            if (error.code === 'NEED_PURCHASE') { setUnlockTarget({ normalizedName: target.name, name: target.title, id: target.id, price: target.price }); return }
+            if (error.code === 'UNAUTHORIZED') { setMe(null); startPair(target); return }
+            setNotice({ kind: 'error', text: error.code === 'NETWORK' ? T('errorNetwork') : error.message })
+          })
+      }
+      // 解锁成功:purchase 已扣积分并装好,刷新账户(余额)/购买清单/已安装目录
+      const onPurchased = (data, skill) => {
+        setUnlockTarget(null)
+        setNotice({ kind: 'success', text: T('buyDone', { title: skill.name, path: data.result?.path ?? '' }) })
+        loadInstalled()
+        reloadMe()
+      }
       const installSkill = async (skill) => {
         const name = skill.normalizedName
         if (busy.includes(name)) return
@@ -1284,6 +2022,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         try { await api('logout') } catch { /* 本地照常退出 */ }
         setMe(null)
         setPurchases(null)
+        setMine(false)
         dismissFlow()
         setNotice({ kind: 'info', text: T('logoutDone') })
       }
@@ -1318,40 +2057,49 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         return () => clearTimeout(timer)
       }, [query])
 
-      // 市场列表(筛选变化整表重取)
+      // 市场列表(筛选变化整表重取)。从「我的发布」切回全部时,上一次的列表原样可用(已安装由渲染层隐藏):直接拿回来,不再等站点
       useEffect(() => {
-        if (view.mode !== 'market') return undefined
+        if (view.mode !== 'market') { listingCache.current = null; return undefined } // 离开市场页就作废:回来时(比如卸载完)要重取
+        if (mine && !me) return undefined // 「我的发布」开着却没有账户:不按作者查,渲染层给登录提示
+        if (!installedReady) return undefined // 已安装还没落地:等它,请求里要带上已安装名
         let cancelled = false
-        setListing({ status: 'loading', skills: [], nextCursor: null, totalCount: 0, error: '' })
-        api('list', { query: debounced, categoryId: categoryId || undefined, sort, filter: filter === 'all' ? undefined : filter, limit: PAGE_SIZE })
-          .then((data) => {
-            if (cancelled) return
-            setListing({ status: 'ready', skills: Array.isArray(data.skills) ? data.skills : [], nextCursor: data.nextCursor ?? null, totalCount: data.totalCount ?? 0, error: '' })
-          })
-          .catch((error) => {
-            if (cancelled) return
-            setListing({ status: 'error', skills: [], nextCursor: null, totalCount: 0, error: error.code === 'NETWORK' ? T('errorNetwork') : error.message })
-          })
+        const cacheKey = mineOn ? null : `${listKey}\u0000${reloadKey}` // 同一轮刷新、同一组筛选才算同一份
+        const cached = cacheKey && listingCache.current?.key === cacheKey ? listingCache.current.listing : null
+        if (cached) setListing({ ...cached, status: 'ready' }) // 翻页到一半的状态收成 ready
+        else {
+          setListing({ status: 'loading', skills: [], nextCursor: null, totalCount: 0, error: '' })
+          api('list', listParams())
+            .then((data) => {
+              if (cancelled) return
+              const next = { status: 'ready', skills: Array.isArray(data.skills) ? data.skills : [], nextCursor: data.nextCursor ?? null, totalCount: data.totalCount ?? 0, error: '' }
+              if (cacheKey) listingCache.current = { key: cacheKey, listing: next }
+              setListing(next)
+            })
+            .catch((error) => {
+              if (cancelled) return
+              setListing({ status: 'error', skills: [], nextCursor: null, totalCount: 0, error: error.code === 'NETWORK' ? T('errorNetwork') : error.message })
+            })
+        }
         return () => { cancelled = true }
-      }, [listKey, view.mode === 'market', reloadKey])
+      }, [listKey, view.mode === 'market', reloadKey, installedReady])
 
       // 「最近收录」只在无条件浏览(无搜索、全部分类、全部价格、默认排序)时出现;刷新按钮也重取
-      const latestVisible = view.mode === 'market' && debounced === '' && categoryId === '' && filter === 'all' && sort === SORTS[0]
+      const latestVisible = view.mode === 'market' && !mine && debounced === '' && categoryId === '' && filter === 'all' && sort === SORTS[0]
       useEffect(() => {
-        if (!latestVisible) return undefined
+        if (!latestVisible || !installedReady) return undefined
         let cancelled = false
         setLatest({ status: 'loading', items: [], error: '' })
-        api('list', { sort: 'latest', limit: LATEST_PAGE })
+        api('list', { sort: 'latest', limit: LATEST_FETCH, exclude: excludeInstalled() }) // 已安装的不放进来
           .then((data) => {
             if (cancelled) return
-            setLatest({ status: 'ready', items: Array.isArray(data.skills) ? data.skills : [], error: '' })
+            setLatest({ status: 'ready', items: (Array.isArray(data.skills) ? data.skills : []).slice(0, LATEST_PAGE), error: '' })
           })
           .catch((error) => {
             if (cancelled) return
             setLatest({ status: 'error', items: [], error: error.code === 'NETWORK' ? T('errorNetwork') : error.message })
           })
         return () => { cancelled = true }
-      }, [latestVisible, reloadKey])
+      }, [latestVisible, reloadKey, installedReady])
 
 
       // 进入已安装视图时重取
@@ -1407,7 +2155,9 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
               setNotice({ kind: 'success', text: T('loginDone') })
               if (flow.next) {
                 if (flow.next.type === 'publish') runPublishCheck()
-                else startUnlock(flow.next)
+                else if (flow.next.type === 'mine') setMine(true)
+                else if (flow.next.type === 'pay') { setView({ mode: 'market' }); setPayOpen(flow.next.mode === 'member' ? 'member' : 'points') }
+                else if (flow.next.type === 'unlock') unlockAfterLogin(flow.next)
               }
               api('me').then((fresh) => { if (!cancelled) setMe(fresh.user ? fresh : null) }).catch(() => {})
               return
@@ -1422,42 +2172,6 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         const onFocus = () => { if (timer) { clearTimeout(timer); timer = null }; tick() }
         // 本次挂载里刚发起的等一小会儿再查;从 sessionStorage 恢复的(切 tab 回来)立刻查一次
         timer = setTimeout(tick, freshFlows.current.has(flowKey) ? 600 : 0)
-        if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('focus', onFocus)
-        return () => {
-          cancelled = true
-          if (timer) clearTimeout(timer)
-          if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('focus', onFocus)
-        }
-      }, [flowKey, flowState])
-
-      // 等购买:每 3s 试一次 install-if-unlocked,买到就装
-      useEffect(() => {
-        if (!flow || flow.type !== 'unlock' || flowState !== 'waiting') return undefined
-        let cancelled = false
-        let timer = null
-        let inFlight = false
-        const name = flow.name
-        const title = flow.title
-        const startedAt = Number(flow.startedAt) || Date.now()
-        const tick = async () => {
-          if (cancelled || inFlight) return
-          if (Date.now() - startedAt > FLOW_TTL_MS) { writeFlow(null); setFlowState('expired'); return }
-          inFlight = true
-          let repeat = true
-          try {
-            const data = await api('install-if-unlocked', { name })
-            if (cancelled) return
-            if (data.installed) { repeat = false; writeFlow(null); setFlow(null); setFlowState('idle'); onInstalled(data.result, title); return }
-            if (data.reason === 'limit') { repeat = false; writeFlow(null); setFlowError('limit'); setFlowState('error') }
-            else if (data.reason === 'login') { repeat = false; writeFlow(null); setFlow(null); setFlowState('idle'); setMe(null); startPair({ name, title }); return }
-          } catch (error) {
-            if (cancelled) return
-            if (error.code !== 'NETWORK') { repeat = false; writeFlow(null); setFlowError(error.message); setFlowState('error') }
-          } finally { inFlight = false }
-          if (repeat && !cancelled) timer = setTimeout(tick, UNLOCK_TICK_MS)
-        }
-        const onFocus = () => { if (timer) { clearTimeout(timer); timer = null }; tick() }
-        timer = setTimeout(tick, freshFlows.current.has(flowKey) ? 1500 : 0)
         if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('focus', onFocus)
         return () => {
           cancelled = true
@@ -1486,7 +2200,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         const cursor = listing.nextCursor
         moreInFlight.current = true
         setListing((prev) => ({ ...prev, status: 'more' }))
-        api('list', { query: debounced, categoryId: categoryId || undefined, sort, filter: filter === 'all' ? undefined : filter, cursor, limit: PAGE_SIZE })
+        api('list', listParams(cursor))
           .then((data) => {
             setListing((prev) => ({
               status: 'ready',
@@ -1521,18 +2235,23 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       }, [hasMore, marketVisible, autoPaging, listKey, reloadKey, listing.nextCursor, listing.skills.length])
 
       // ── 渲染 ──
-      // 未登录/购买清单还没回来时一律按「未购买」处理:付费技能显示「¥价格解锁」,点了先登录再解锁
+      // 未登录/购买清单还没回来时一律按「未购买」处理:付费技能显示「N积分」,点了先登录再弹解锁确认
       const cardView = (skill) => ({ busy: busy.includes(skill.normalizedName), installed: installedNames.includes(skill.normalizedName), purchased: purchases ? purchases.has(skill.normalizedName) : false })
-      const account = me
-        ? h(AccountMenu, { user: me.user, onLogout: logout, onOpenSite: () => openSite('site') })
-        : h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', disabled: flowState === 'starting', onClick: () => startPair(null) }, T('login'))
+      // 账户区钉在宿主 tab 行最右侧(见 AccountBar):登录前是「登录 SkillPie」按钮,登录后是会员 / 积分 / 头像昵称
+      const accountBar = h(AccountBar, null,
+        me
+          ? h(AccountMenu, { user: me.user, onLogout: logout, onOpenSite: (kind) => openSite(kind || 'site'), onOpenPay: openPay })
+          : h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', disabled: flowState === 'starting', onClick: () => startPair(null) }, T('login')))
 
       const flowStrip = (() => {
         if (!flow) return null
+        // 付款弹窗开着时它自己就是付款界面,条幅只在弹窗关掉后充当「继续付款」入口
+        if (flow.type === 'pay' && payOpen === flow.mode) return null
         if (flow.type === 'pair') {
           if (flowState === 'starting') return h('div', { className: 'dsh-skillpie-strip', role: 'status' }, SPINNER, h('span', { className: 'dsh-skillpie-strip-text' }, T('pairStarting')))
           if (flowState === 'waiting') {
-            const text = flow.next ? (flow.next.type === 'publish' ? T('pairWaitingForPublish') : T('pairWaitingWithNext', { title: flow.next.title })) : T('pairWaiting')
+            const nextText = { publish: T('pairWaitingForPublish'), mine: T('pairWaitingForMine') }
+            const text = flow.next ? (nextText[flow.next.type] ?? T('pairWaitingWithNext', { title: flow.next.title })) : T('pairWaiting')
             return h('div', { className: 'dsh-skillpie-strip', role: 'status' },
               SPINNER,
               h('span', { className: 'dsh-skillpie-strip-text' }, text),
@@ -1544,22 +2263,16 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
             h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', onClick: () => startPair(flow.next) }, T('loginAgain')),
             h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-icon', 'aria-label': T('dismiss'), title: T('dismiss'), onClick: dismissFlow }, '×'))
         }
-        if (flowState === 'error') {
-          return h('div', { className: 'dsh-skillpie-strip dsh-skillpie-strip-warn', role: 'status' },
-            h('span', { className: 'dsh-skillpie-strip-text' }, flowError === 'limit' ? T('noticeLimit') : T('errorGeneric', { error: flowError })),
-            h('a', { className: 'dsh-skillpie-link', href: '#', onClick: (event) => { event.preventDefault(); openSite('skill', flow.name) } }, T('openSite')),
-            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-icon', 'aria-label': T('dismiss'), title: T('dismiss'), onClick: dismissFlow }, '×'))
+        // 付款进行中(弹窗被关掉了):条幅上留「继续付款」;轮询在弹窗里,条幅只负责入口与取消
+        if (flow.type === 'pay') {
+          const isMember = flow.mode === 'member'
+          return h('div', { className: 'dsh-skillpie-strip', role: 'status' },
+            SPINNER,
+            h('span', { className: 'dsh-skillpie-strip-text' }, T('payStripWaiting', { title: T(isMember ? 'payMemberTitle' : 'payRechargeTitle') })),
+            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-primary', onClick: () => { setView({ mode: 'market' }); setPayOpen(isMember ? 'member' : 'points') } }, T('payResume')),
+            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', onClick: () => { api('order-cancel', { orderNo: flow.orderNo }).catch(() => {}); dismissFlow() } }, T('cancel')))
         }
-        if (flowState === 'expired') {
-          return h('div', { className: 'dsh-skillpie-strip dsh-skillpie-strip-warn', role: 'status' },
-            h('span', { className: 'dsh-skillpie-strip-text' }, T('unlockExpired')),
-            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-icon', 'aria-label': T('dismiss'), title: T('dismiss'), onClick: dismissFlow }, '×'))
-        }
-        return h('div', { className: 'dsh-skillpie-strip', role: 'status' },
-          SPINNER,
-          h('span', { className: 'dsh-skillpie-strip-text' }, T('unlockWaiting', { title: flow.title }), flowError ? ` (${flowError})` : ''),
-          h('a', { className: 'dsh-skillpie-link', href: '#', onClick: (event) => { event.preventDefault(); openSite('skill', flow.name) } }, T('unlockOpen')),
-          h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', onClick: dismissFlow }, T('unlockCancel')))
+        return null
       })()
 
       const noticeStrip = notice
@@ -1597,10 +2310,10 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
             FILTERS.map((item) => h('button', { key: item, type: 'button', className: 'dsh-skillpie-pill', 'aria-pressed': filter === item ? 'true' : 'false', onClick: () => setFilter(item) }, T(`filter${cap(item)}`)))),
           h('div', { className: 'dsh-skillpie-segment', role: 'group', 'aria-label': T('installedTitle') },
             h('button', { type: 'button', className: 'dsh-skillpie-pill', onClick: () => setView({ mode: 'installed' }) }, T('installedTitle'))),
+          h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', 'aria-pressed': mine ? 'true' : 'false', title: T(mine ? 'mineOnHint' : 'mineHint'), onClick: toggleMine }, T('mine')),
           h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-primary', disabled: flowState === 'starting' || publishPrep.status === 'checking', 'aria-busy': publishPrep.status === 'checking' ? 'true' : 'false', onClick: openPublish },
             publishPrep.status === 'checking' ? SPINNER : T('publish'),
-            publishPrep.status === 'checking' ? T('publishCheckingAll') : null),
-          account)
+            publishPrep.status === 'checking' ? T('publishCheckingAll') : null))
         // 分类不用下拉,直接平铺在工具条下一行;站点给了计数就带在名字后面(通用技能(1.2k)),「全部」是各分类之和
         // 胶囊文字 = 分类名 + 半角括号的计数。括号单独放 span、标 lang="en" 并把西文字体排前面:
         // 在中文环境里系统会按中文标点渲染半角括号(两侧留白大、看着像全角),这样才是紧凑的西文括号
@@ -1632,16 +2345,31 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         const rail = latestVisible
           ? h(LatestRail, { latest, view: cardView, onOpen: (item) => setView({ mode: 'detail', name: item.normalizedName }), onInstall: installSkill, onRetry: () => setReloadKey((n) => n + 1) })
           : null
+        // 渲染时再按已安装过滤一次:刚装上的卡片立刻消失,列表不用整表重取;「我的发布」不剔
+        const visibleSkills = mineOn ? listing.skills : listing.skills.filter((skill) => !installedNames.includes(skill.normalizedName))
+
         let content
         if (listing.status === 'loading' || listing.status === 'idle') content = h(State, { title: T('loading') }, SPINNER)
         else if (listing.status === 'error') {
           content = h(State, { title: listing.error, hint: T('errorNetwork') },
             h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', onClick: () => setReloadKey((n) => n + 1) }, T('retry')))
-        } else if (listing.skills.length === 0) content = h(State, { title: T('emptyTitle'), hint: T('emptyHint') })
-        else {
+        } else if (mine && !me) {
+          // 开关开着但账户没了(登录失效):不按作者查,登录后接着看
+          content = h(State, { title: T('mineNeedLogin') })
+        } else if (visibleSkills.length === 0 && !hasMore) {
+          // 空列表:「我的发布」还没发过 / 条件没匹配上;无条件浏览却空了,多半是能装的都装了
+          const scoped = debounced !== '' || categoryId !== ''
+          content = h(State, {
+            title: T(mine ? 'mineEmptyTitle' : 'emptyTitle'),
+            hint: T(mine ? 'mineEmptyHint' : scoped || installedNames.length === 0 ? 'emptyHint' : 'hiddenInstalledHint'),
+          })
+        } else {
+          // 取回的一页全被剔掉(都是已安装)而还有下一页:先转圈,哨兵照常挂在列表末尾,进入视口就接着取
           content = h('div', { className: 'dsh-skillpie-section' },
-            h('ul', { className: 'dsh-skillpie-cards', 'aria-busy': listing.status === 'more' ? 'true' : 'false' },
-              listing.skills.map((skill) => h(SkillCard, { key: skill.normalizedName, skill, view: cardView(skill), onOpen: (item) => setView({ mode: 'detail', name: item.normalizedName }), onInstall: installSkill }))),
+            visibleSkills.length
+              ? h('ul', { className: 'dsh-skillpie-cards', 'aria-busy': listing.status === 'more' ? 'true' : 'false' },
+                visibleSkills.map((skill) => h(SkillCard, { key: skill.normalizedName, skill, view: cardView(skill), onOpen: (item) => setView({ mode: 'detail', name: item.normalizedName }), onInstall: installSkill })))
+              : h(State, { title: T('loading') }, SPINNER),
             hasMore
               ? (autoPaging
                 ? [
@@ -1664,14 +2392,43 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           onNeedLogin: () => { setPublishOpen(false); setMe(null); startPair({ type: 'publish' }) },
           onOpenDetail: (name) => { if (name) setView({ mode: 'detail', name }) },
         })
+
+        : null
+      // 充值 / 会员弹窗:flow 里有同 mode 的待付款订单就是「继续付款」(带上订单直接进付款页)
+      const payDialog = payOpen
+        ? h(PayDialog, {
+          key: payOpen, // 充值 ↔ 会员切换要重新挂载,不沿用上一个弹窗的选档 / 订单状态
+          mode: payOpen,
+          initialTier: payTier,
+          user: me?.user,
+          resume: flow?.type === 'pay' && flow.mode === payOpen ? flow : null,
+          onClose: () => setPayOpen(null),
+          onPaid,
+          onOpenExternal: openPayInBrowser,
+          onFlowChange: (entry) => { writeFlow(entry); setFlow(entry) },
+        })
+        : null
+
+      // 解锁确认弹窗:「去充值」/「去开通」先关掉它再开付款弹窗(两个弹窗不同时开)
+      const unlockDialog = unlockTarget
+        ? h(UnlockDialog, {
+          key: unlockTarget.normalizedName, // 换一个技能重新挂载,不沿用上一个的错误状态
+          skill: unlockTarget,
+          user: me?.user,
+          onClose: () => setUnlockTarget(null),
+          onDone: onPurchased,
+          onRefresh: reloadMe,
+          onNeedLogin: () => { const { normalizedName, name, id, price } = unlockTarget; setUnlockTarget(null); setMe(null); startPair({ type: 'unlock', name: normalizedName, title: name, id, price }) },
+          onOpenPay: (mode, tier) => { setUnlockTarget(null); setPayTier(tier || null); setPayOpen(mode) },
+        })
         : null
 
       // 市场视图:工具条 → 分类行 → 流程/提示条 → 最新发布 → 列表;其余视图自带头部行,提示条放在内容后面。
       if (view.mode === 'market') {
         const [marketToolbar, marketCategories, marketRail, marketContent] = body
-        return h('div', { className: 'dsh-skillpie', 'data-plugin-tab': TAB_ID }, marketToolbar, marketCategories, flowStrip, noticeStrip, marketRail, marketContent, publishDialog)
+        return h('div', { className: 'dsh-skillpie', 'data-plugin-tab': TAB_ID }, accountBar, marketToolbar, marketCategories, flowStrip, noticeStrip, marketRail, marketContent, publishDialog, payDialog, unlockDialog)
       }
-      return h('div', { className: 'dsh-skillpie', 'data-plugin-tab': TAB_ID }, body, flowStrip, noticeStrip, publishDialog)
+      return h('div', { className: 'dsh-skillpie', 'data-plugin-tab': TAB_ID }, accountBar, body, flowStrip, noticeStrip, publishDialog, payDialog, unlockDialog)
     }
 
     return {

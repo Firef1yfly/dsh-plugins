@@ -88,7 +88,8 @@ export async function requestJson(fetchImpl, url, options = {}) {
     throw new SkillpieError(
       pickMessage(data, `skillpie request failed (${response.status})`),
       statusToCode(response.status),
-      { status: response.status },
+      // 站点的规则错误(会员/购买路由)会把规则码放在响应体 code 里,文案只给人看;留给调用点按 code 细分
+      { status: response.status, upstreamCode: typeof data?.code === 'string' ? data.code : undefined },
     )
   }
   return data

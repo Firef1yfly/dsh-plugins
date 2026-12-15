@@ -7,8 +7,14 @@
  *   GET  /api/categories                                              → { categories: [{ id, name, displayName, skillCount? }] }
  *   GET  /api/skills/by-normalized-name/<name>                        → { skill: { ..., version } }
  *   GET  /api/skills/by-normalized-name/<name>/download-url           → { downloadUrl, downloadLimited }
+ *   POST /api/skills/<id>/purchase                                    → { success, message }(402 积分不足)
  *   GET  /api/uploads/skills/<file>.zip                               → zip(付费需与 download-url 同一身份)
  *   GET  /api/user/me/purchases?cursor=&limit=                        → { purchases, nextCursor, hasNextPage }
+ *   GET  /api/user/me                                                 → { user: { skillPoints, memberLevel, memberExpiresAt, … } }
+ *   GET  /api/membership                                              → { success, data: { level, active, expiresAt, tiers, … } }
+ *   POST /api/recharge { packageId } / POST /api/membership { tier }  → { success, data: { orderNo, amount, payMode, payUrl, payQrcodeUrl, expiresAt } }
+ *   GET  /api/orders/<orderNo>/status                                 → { orderNo, status: PENDING|PAID|CANCELLED }(站点会向网关查单落账)
+ *   POST /api/orders/<orderNo>/cancel                                 → { success, message }
  *
  * 鉴权:登录后所有请求带 `Authorization: Bearer <cliAccessToken>`(见 auth.js)。
  * 付费技能:download-url 对已购 / 会员可解锁 / 作者本人返回 200,未登录 401,
@@ -63,6 +69,85 @@ function toFiniteNumber(value, fallback = 0) {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
 
+/** 站点技能 id(Prisma cuid,如 cmt1f62ll000tlxb85n620t8o):小写字母数字,放进 URL 路径段前仍要编码。 */
+const SAFE_SKILL_ID = /^[a-z0-9]{1,64}$/i
+
+/** 订单号:站点生成规则 `MBR<时间戳><4位随机>` / 充值 `RC…`,宽松按「大写字母数字、8~64 位」校验。 */
+const ORDER_NO = /^[A-Z0-9]{8,64}$/
+
+function assertOrderNo(value) {
+  const no = typeof value === 'string' ? value.trim() : ''
+  if (!ORDER_NO.test(no)) throw new SkillpieError('订单号无效', 'BAD_REQUEST')
+  return no
+}
+
+/**
+ * 充值档位 —— 站点 lib/recharge-packages.ts 的镜像(下单只传 id,价格以服务端为准)。
+ * 只用来在面板上展示;创建订单时会按 id 再核一次。
+ */
+export const RECHARGE_PACKAGES = Object.freeze([
+  { id: 'sp100', points: 100, price: 10, bonus: 0 },
+  { id: 'sp300', points: 300, price: 29, bonus: 10 },
+  { id: 'sp650', points: 650, price: 59, bonus: 60 },
+  { id: 'sp1140', points: 1140, price: 99, bonus: 150 },
+  { id: 'sp2390', points: 2390, price: 199, bonus: 400 },
+  { id: 'sp4990', points: 4990, price: 399, bonus: 1000, badge: '最划算' },
+])
+
+/**
+ * 会员档位 —— 站点 lib/services/membership-service.ts MEMBERSHIP_TIERS 的镜像。
+ * maxPrice / cloneQuota / downloadQuota 为 null 表示不限。label 用于面板展示。
+ */
+export const MEMBERSHIP_TIERS = Object.freeze({
+  GOLD: Object.freeze({ label: '黄金会员', price: 79, originalPrice: 99, maxPrice: 100, cloneQuota: 20, downloadQuota: 20, agentGrant: false }),
+  PLATINUM: Object.freeze({ label: '白金会员', price: 159, originalPrice: 199, maxPrice: 300, cloneQuota: 99, downloadQuota: 99, agentGrant: true }),
+  DIAMOND: Object.freeze({ label: '钻石会员', price: 299, originalPrice: 399, maxPrice: null, cloneQuota: null, downloadQuota: null, agentGrant: true }),
+})
+
+/**
+ * 把站点下单接口返回的 data 规整成插件内部形状:
+ * 相对地址按站点根补成绝对;expiresAt 是 Date 的 JSON 形式(ISO 字符串);
+ * payQrcodeUrl 只有 qrcode 模式才有。amount 以站点返回为准(会员升级是补差价)。
+ */
+function normalizeOrder(data, fallback) {
+  const orderNo = typeof data?.orderNo === 'string' ? data.orderNo.trim() : ''
+  if (!ORDER_NO.test(orderNo)) throw new SkillpieError('站点没有返回有效的订单号', 'UPSTREAM')
+  const mode = ['qrcode', 'jsapi', 'sandbox'].includes(data?.payMode) ? data.payMode : 'qrcode'
+  let payUrl = null
+  let payQrcodeUrl = null
+  try {
+    if (typeof data?.payUrl === 'string' && data.payUrl.trim()) payUrl = resolveAbsoluteUrl(fallback.baseUrl, data.payUrl)
+  } catch {
+    payUrl = null
+  }
+  try {
+    if (mode === 'qrcode' && typeof data?.payQrcodeUrl === 'string' && data.payQrcodeUrl.trim()) {
+      payQrcodeUrl = resolveAbsoluteUrl(fallback.baseUrl, data.payQrcodeUrl)
+    }
+  } catch {
+    payQrcodeUrl = null
+  }
+  return {
+    orderNo,
+    amount: toFiniteNumber(data?.amount, fallback.amount),
+    points: toFiniteNumber(data?.points, fallback.points ?? 0),
+    bonus: toFiniteNumber(data?.bonus, fallback.bonus ?? 0),
+    payMode: mode,
+    payUrl,
+    payQrcodeUrl,
+    expiresAt: typeof data?.expiresAt === 'string' ? data.expiresAt : null,
+  }
+}
+
+/**
+ * 从站点积分不足的文案里取当前余额:"Insufficient skill points. Required: 299, Current: 120 (Cash: 100, Bonus: 20)"
+ * → 120;解析不出来返回 null(面板退回不带余额的提示)。
+ */
+function parseInsufficientBalance(message) {
+  const match = /Current:\s*(-?\d+)/i.exec(String(message ?? ''))
+  return match ? Number(match[1]) : null
+}
+
 /** 宽松映射上游字段:缺字段回退,绝不抛错。 */
 function toSummary(skill) {
   const isFree = skill?.isFree !== false
@@ -85,7 +170,7 @@ function toSummary(skill) {
     likeCount: toFiniteNumber(skill?.likeCount),
     isFeatured: skill?.isFeatured === true,
     isFree,
-    // 价格单位:分;免费技能一律 0。
+    // 价格单位:积分数(不是分);免费技能一律 0。
     price: isFree ? 0 : toFiniteNumber(skill?.price),
     updatedAt: str(skill?.updatedAt) || null,
   }
@@ -171,8 +256,10 @@ export function createMarket(options = {}) {
 
   const market = {
     /**
-     * 发现页列表。options: { query, categoryId, sort, filter, cursor, limit }。
+     * 发现页列表。options: { query, categoryId, sort, filter, ownerUserId, exclude, cursor, limit }。
      * filter='paid' 走站点的付费专区排序(sortBy=premium);filter='free' 取回后过滤。
+     * ownerUserId 只看这个作者的技能(「我的发布」);exclude 是取回后要剔掉的技能名(已安装的)。
+     * 取回后还要过滤的(free / exclude)凑不满一页会接着翻页,最多 MAX_FREE_FILTER_PAGES 页。
      * 返回 { skills, nextCursor, totalCount },nextCursor 为 null 表示没有下一页。
      */
     async list(options = {}) {
@@ -181,15 +268,18 @@ export function createMarket(options = {}) {
       const sort = SORTS.has(options.sort) ? options.sort : 'comprehensive'
       const freeOnly = options.filter === 'free'
       const paidOnly = options.filter === 'paid'
+      const ownerUserId = typeof options.ownerUserId === 'string' ? options.ownerUserId.trim() : ''
+      const exclude = new Set(Array.isArray(options.exclude) ? options.exclude.filter((name) => typeof name === 'string' && name !== '') : [])
       const size = Math.min(Math.max(Number(options.limit) || PAGE_LIMIT, 1), MAX_PAGE_LIMIT)
       const skills = []
       let cursor = typeof options.cursor === 'string' && options.cursor !== '' ? options.cursor : null
       let totalCount = null
-      const pages = freeOnly ? MAX_FREE_FILTER_PAGES : 1
+      const pages = freeOnly || exclude.size > 0 ? MAX_FREE_FILTER_PAGES : 1
       for (let page = 0; page < pages; page += 1) {
         const params = new URLSearchParams({ sortBy: paidOnly ? 'premium' : sort, limit: String(size) })
         if (query) params.set('query', query)
         if (categoryId) params.set('categoryId', categoryId)
+        if (ownerUserId) params.set('ownerUserId', ownerUserId)
         if (cursor) params.set('cursor', cursor)
         const data = await requestJson(fetchImpl, `${baseUrl}/api/skills?${params.toString()}`)
         const pageSkills = (Array.isArray(data?.skills) ? data.skills : []).map((skill) => {
@@ -198,7 +288,7 @@ export function createMarket(options = {}) {
           return summary
         })
         if (totalCount === null) totalCount = toFiniteNumber(data?.totalCount, 0)
-        skills.push(...(freeOnly ? pageSkills.filter((skill) => skill.isFree) : pageSkills))
+        skills.push(...pageSkills.filter((skill) => (!freeOnly || skill.isFree) && !exclude.has(skill.normalizedName)))
         cursor = data?.hasNextPage && data?.nextCursor ? String(data.nextCursor) : null
         if (!cursor || skills.length >= size) break
       }
@@ -330,6 +420,156 @@ export function createMarket(options = {}) {
       // installArchive 一律以 replace 模式跑(先解压校验再原子替换),状态由这里按语义报
       const status = result.status === 'already-installed' ? result.status : update ? 'updated' : 'installed'
       return { ...result, status }
+    },
+
+    /**
+     * 用积分解锁一个付费技能并装上:POST /api/skills/<id>/purchase → install()。
+     * 站点契约(对照 app/api/skills/[id]/purchase/route.ts):成功 200 {success,message};
+     * 失败只回 `{ error: message }`,规则码**不进响应体**,只能按状态码分:
+     *   402 积分不足(message 形如 "Insufficient skill points. Required: 299, Current: 120 (Cash: 100, Bonus: 20)")
+     *   400 其余规则错误:未登录(匿名也是 400 "Authentication required.")、已购买、技能免费、不存在
+     * 所以:已购买的(400 + already purchased)不报错,直接走安装;未登录/积分不足翻译成稳定错误码,
+     * 积分不足时从 message 里把余额解析出来带给面板。扣积分只发生在 purchase 这一步。
+     */
+    async purchase(skillId, normalizedName, { update = false } = {}) {
+      const id = typeof skillId === 'string' ? skillId.trim() : ''
+      if (!SAFE_SKILL_ID.test(id)) throw new SkillpieError('技能 id 无效', 'BAD_REQUEST')
+      const name = assertSafeNormalizedName(normalizedName)
+      const token = await getToken()
+      if (!token) throw new SkillpieError('请先登录', 'UNAUTHORIZED')
+      // 已经买过(或会员已解锁)就不再扣积分:install() 自己会走 download-url,能下就说明已解锁。
+      // 购买记录有 60s 缓存,可能已经过期(站点上刚买/刚被解锁而本地还没同步到)——
+      // 直装被 download-url 拒了(NEED_PURCHASE)就丢掉缓存走真正的 purchase,不要拿旧缓存当结论。
+      if (await market.isPurchased(name)) {
+        try {
+          return { purchased: false, result: await market.install(name, { update }) }
+        } catch (error) {
+          if (!(error instanceof SkillpieError) || error.code !== 'NEED_PURCHASE') throw error
+          purchasesCache = null
+        }
+      }
+      try {
+        await requestJson(fetchImpl, `${baseUrl}/api/skills/${encodeURIComponent(id)}/purchase`, { method: 'POST', token })
+      } catch (error) {
+        if (!(error instanceof SkillpieError)) throw error
+        if (error.status === 402) {
+          const balance = parseInsufficientBalance(error.message)
+          throw new SkillpieError('积分不足', 'INSUFFICIENT_BALANCE', { status: 402, balance })
+        }
+        if (error.status === 400) {
+          // 站点对未登录也回 400;本地有 token 却被拒,基本是令牌过期/被吊销
+          if (/Authentication required/i.test(error.message)) throw new SkillpieError('登录已失效,请重新登录', 'UNAUTHORIZED', { status: 401 })
+          if (/already purchased/i.test(error.message)) {
+            purchasesCache = null
+            return { purchased: false, result: await market.install(name, { update }) }
+          }
+        }
+        throw error
+      }
+      purchasesCache = null
+      // 购买成功后取一次新余额(失败不影响安装)
+      const balance = await market.balance().catch(() => null)
+      return { purchased: true, balance, result: await market.install(name, { update }) }
+    },
+
+    /** 当前积分余额(/api/user/me 的 skillPoints = 现金点 + 活动点);未登录 → null。 */
+    async balance() {
+      const token = await getToken()
+      if (!token) return null
+      const data = await requestJson(fetchImpl, `${baseUrl}/api/user/me`, { token })
+      const value = Number(data?.user?.skillPoints)
+      return Number.isFinite(value) ? value : null
+    },
+
+    /** 某个技能是否已在购买记录里(未登录 → false;购买列表有 60s 缓存)。 */
+    async isPurchased(normalizedName) {
+      const name = assertSafeNormalizedName(normalizedName)
+      if (!(await getToken())) return false
+      return (await market.purchases()).some((item) => item.normalizedName === name)
+    },
+
+    /**
+     * 充值档位:站点套餐表(lib/recharge-packages.ts)的镜像。下单接口只收 packageId,
+     * 金额/积分/赠送全部以服务端为准,这里只是给面板展示用的副本——
+ * 站点改档位时这里要跟着改,否则面板上显示的价格会和实际扣款不一致。
+     * 1 元 = 10 积分,大额额外赠送。
+     */
+    rechargePackages() {
+      return RECHARGE_PACKAGES.map((pkg) => ({ ...pkg }))
+    },
+
+    /**
+     * 创建充值订单(微信支付):POST /api/recharge { packageId }。
+     * 返回 { orderNo, amount, points, bonus, payMode: 'qrcode'|'jsapi'|'sandbox', payUrl(绝对), payQrcodeUrl(绝对或 null), expiresAt }。
+     * payMode 由站点按请求的 User-Agent 选:插件宿主不是微信内置浏览器,固定拿到 qrcode(或非生产的 sandbox)。
+     * 站点规则错误(未登录/未知套餐)回 401/400 `{ error }`;网关未配置回 500。
+     */
+    async createRechargeOrder(packageId) {
+      const id = typeof packageId === 'string' ? packageId.trim() : ''
+      if (!RECHARGE_PACKAGES.some((pkg) => pkg.id === id)) throw new SkillpieError('充值档位无效', 'BAD_REQUEST')
+      const token = await getToken()
+      if (!token) throw new SkillpieError('请先登录', 'UNAUTHORIZED')
+      const pkg = RECHARGE_PACKAGES.find((item) => item.id === id)
+      const data = await requestJson(fetchImpl, `${baseUrl}/api/recharge`, { method: 'POST', token, body: { packageId: id } })
+      return normalizeOrder(data?.data, { baseUrl, amount: pkg.price, points: pkg.points, bonus: pkg.bonus })
+    },
+
+    /**
+     * 创建会员订单(微信支付):POST /api/membership { tier }。
+     * 返回同 createRechargeOrder,另带 tier/tierLabel/originalPrice;升级时 amount 是补差价、
+     * originalPrice 是新档全价。规则错误(降级/无效档位)回 400 `{ error, code }`,未登录 500。
+     */
+    async createMembershipOrder(tier) {
+      const key = typeof tier === 'string' ? tier.trim().toUpperCase() : ''
+      const config = MEMBERSHIP_TIERS[key]
+      if (!config) throw new SkillpieError('会员档位无效', 'BAD_REQUEST')
+      const token = await getToken()
+      if (!token) throw new SkillpieError('请先登录', 'UNAUTHORIZED')
+      let data
+      try {
+        data = await requestJson(fetchImpl, `${baseUrl}/api/membership`, { method: 'POST', token, body: { tier: key } })
+      } catch (error) {
+        if (error instanceof SkillpieError && error.upstreamCode === 'DOWNGRADE_NOT_ALLOWED') {
+          throw new SkillpieError('会员有效期内不能降级,到期后再购买', 'DOWNGRADE_NOT_ALLOWED', { status: 400 })
+        }
+        throw error
+      }
+      const order = normalizeOrder(data?.data, { baseUrl, amount: config.price })
+      return { ...order, tier: key, tierLabel: config.label, originalPrice: config.originalPrice }
+    },
+
+    /** 当前会员状态:GET /api/membership → { level, label, active, expiresAt, maxPrice, downloadQuota, downloadUsedToday, tiers }。 */
+    async membership() {
+      const token = await getToken()
+      if (!token) throw new SkillpieError('请先登录', 'UNAUTHORIZED')
+      const data = await requestJson(fetchImpl, `${baseUrl}/api/membership`, { token })
+      return data?.data ?? null
+    },
+
+    /**
+     * 订单支付状态(轮询用):GET /api/orders/<orderNo>/status → { orderNo, status: 'PENDING'|'PAID'|'CANCELLED', paidAt, tradeNo }。
+     * 站点会顺带向支付网关查一次最新状态并落账,所以 PAID 一出现就是已到账。
+     */
+    async orderStatus(orderNo) {
+      const no = assertOrderNo(orderNo)
+      const token = await getToken()
+      if (!token) throw new SkillpieError('请先登录', 'UNAUTHORIZED')
+      const data = await requestJson(fetchImpl, `${baseUrl}/api/orders/${encodeURIComponent(no)}/status`, { token })
+      const status = String(data?.status ?? 'PENDING').toUpperCase()
+      return { orderNo: String(data?.orderNo ?? no), status: ['PENDING', 'PAID', 'CANCELLED'].includes(status) ? status : 'PENDING' }
+    },
+
+    /** 取消未支付订单:POST /api/orders/<orderNo>/cancel。已支付/不存在也当作取消失败返回 false,不抛错。 */
+    async cancelOrder(orderNo) {
+      const no = assertOrderNo(orderNo)
+      const token = await getToken()
+      if (!token) return false
+      try {
+        const data = await requestJson(fetchImpl, `${baseUrl}/api/orders/${encodeURIComponent(no)}/cancel`, { method: 'POST', token })
+        return data?.success === true
+      } catch {
+        return false
+      }
     },
 
     /**

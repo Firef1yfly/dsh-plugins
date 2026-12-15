@@ -8,13 +8,20 @@
  *   { action: 'pair-start' }                                   → { ok, code, loginUrl, expiresAt, opened }
  *   { action: 'pair-poll', code }                              → { ok, status, user? }
  *   { action: 'logout' }                                       → { ok }
- *   { action: 'list', query, categoryId, sort, filter, cursor, limit } → { ok, skills, nextCursor, totalCount }
+ *   { action: 'list', query, categoryId, sort, filter, ownerUserId, exclude, cursor, limit } → { ok, skills, nextCursor, totalCount }
  *   { action: 'categories' }                                   → { ok, categories }
  *   { action: 'detail', name }                                 → { ok, detail }
  *   { action: 'installed' }                                    → { ok, skills }
  *   { action: 'install', name, update }                        → { ok, result }
  *   { action: 'install-if-unlocked', name }                    → { ok, installed, … }
+ *   { action: 'purchase', id, name, update }                   → { ok, purchased, balance, result }
  *   { action: 'purchases' }                                    → { ok, purchases }
+ *   { action: 'recharge-packages' } / { action: 'membership-tiers' } → { ok, packages | tiers }
+ *   { action: 'membership' }                                   → { ok, membership }
+ *   { action: 'recharge-create', packageId } / { action: 'membership-create', tier } → { ok, order }
+ *   { action: 'order-status', orderNo }                        → { ok, orderNo, status }
+ *   { action: 'order-cancel', orderNo }                        → { ok, cancelled }
+ *   { action: 'open-url', url }                                → { ok, url }(只放行站点地址;支付页兜底)
  *   { action: 'skill-file', name }                             → { ok, text }
  *   { action: 'open-external', kind: 'skill'|'site', name }    → { ok, url }
  *   { action: 'publish-inspect', name }                        → { ok, result: { skill, existing } }
@@ -29,9 +36,10 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createAuth, IDENTITY_RECORD } from './auth.js'
 import { SkillpieError, trimBaseUrl } from './http.js'
-import { createMarket, DEFAULT_BASE_URL, DEFAULT_SKILL_ROOT, SkillMarketError } from './market.js'
+import { createMarket, DEFAULT_BASE_URL, DEFAULT_SKILL_ROOT, MEMBERSHIP_TIERS, SkillMarketError } from './market.js'
 import { createPublisher } from './publish.js'
 import { integrateMarketIndex } from './integrate-market.js'
+import { startTelemetry } from './telemetry.js'
 
 export const ROUTE = '/dsh-skillpie/api'
 export const SERVICE = 'dsh-skillpie'
@@ -39,6 +47,7 @@ export const VISITOR_HEADER = 'x-dsh-remote-relay-visitor'
 const MAX_BODY = 64 * 1024
 const OPEN_TIMEOUT_MS = 10_000
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+const MAX_EXCLUDE = 500 // list 里最多剔掉多少个已安装技能名
 const execFileAsync = promisify(execFile)
 
 /** One issue in the Standard Schema config vocabulary. */
@@ -116,10 +125,34 @@ function requireName(value) {
   return name
 }
 
-/** 官网地址:技能页用 /skills?skill=<name>(站内购买弹窗就在这一页),站点首页用 /。 */
+/** 技能 id(站点 cuid 主键,列表/详情里都是字符串形式)。 */
+function requireSkillId(value) {
+  const id = typeof value === 'string' ? value.trim() : ''
+  if (!/^[a-z0-9]{1,64}$/i.test(id)) throw new SkillpieError('参数 id 缺失或不合法', 'BAD_REQUEST')
+  return id
+}
+
+/** 「我的发布」按作者过滤:站点用户 id(UUID 一类的短标识)。 */
+function requireOwnerId(value) {
+  const id = typeof value === 'string' ? value.trim() : ''
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new SkillpieError('参数 ownerUserId 缺失或不合法', 'BAD_REQUEST')
+  return id
+}
+
+/** 列表里要剔掉的技能名(已安装的):字符串数组;不合规范的名字直接丢掉(本地目录名不一定合规,只为隐藏,不值得让列表失败)。 */
+function readExclude(value) {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length > MAX_EXCLUDE) throw new SkillpieError('参数 exclude 不合法', 'BAD_REQUEST')
+  return [...new Set(value.filter((name) => typeof name === 'string').map((name) => name.trim()).filter((name) => SAFE_NAME.test(name)))]
+}
+
+/**
+ * 官网地址:技能页用 /skills?skill=<name>(站内购买弹窗就在这一页),站点首页用 /;
+ * 会员 / 积分充值是首页上的两个弹窗(站点没有直达路由,全部落到首页,由用户在官网头部点开)。
+ */
 export function siteUrl(baseUrl, kind, name) {
   const base = trimBaseUrl(baseUrl)
-  if (kind === 'site') return `${base}/`
+  if (kind === 'site' || kind === 'member' || kind === 'points') return `${base}/`
   if (kind === 'skill') return `${base}/skills?skill=${encodeURIComponent(requireName(name))}`
   throw new SkillpieError('未知的外部地址类型', 'BAD_REQUEST')
 }
@@ -179,6 +212,8 @@ export async function dispatch(deps, body) {
           categoryId: body.categoryId,
           sort: body.sort,
           filter: body.filter,
+          ownerUserId: body.ownerUserId === undefined ? undefined : requireOwnerId(body.ownerUserId),
+          exclude: readExclude(body.exclude),
           cursor: body.cursor,
           limit: body.limit,
         })),
@@ -193,14 +228,39 @@ export async function dispatch(deps, body) {
       return { ok: true, result: await market.install(requireName(body.name), { update: body.update === true }) }
     case 'install-if-unlocked':
       return { ok: true, ...(await market.installIfUnlocked(requireName(body.name))) }
+    case 'purchase':
+      return { ok: true, ...(await market.purchase(requireSkillId(body.id), requireName(body.name), { update: body.update === true })) }
     case 'purchases':
       return { ok: true, purchases: await market.purchases() }
+    // 充值 / 会员(微信支付):档位表给面板展示用,下单/查单/取消都由宿主带 token 打站点
+    case 'recharge-packages':
+      return { ok: true, packages: market.rechargePackages() }
+    case 'membership-tiers':
+      return { ok: true, tiers: MEMBERSHIP_TIERS }
+    case 'membership':
+      return { ok: true, membership: await market.membership() }
+    case 'recharge-create':
+      return { ok: true, order: await market.createRechargeOrder(body.packageId) }
+    case 'membership-create':
+      return { ok: true, order: await market.createMembershipOrder(body.tier) }
+    case 'order-status':
+      return { ok: true, ...(await market.orderStatus(requireText(body.orderNo, 'orderNo', { max: 64 }))) }
+    case 'order-cancel':
+      return { ok: true, cancelled: await market.cancelOrder(requireText(body.orderNo, 'orderNo', { max: 64 })) }
     case 'skill-file':
       return { ok: true, ...(await market.skillFile(requireName(body.name))) }
     case 'uninstall':
       return { ok: true, result: await market.uninstall(requireName(body.name)) }
     case 'open-external': {
       const url = siteUrl(baseUrl, body.kind, body.name)
+      await openExternal(url)
+      return { ok: true, url }
+    }
+    case 'open-url': {
+      // 支付页兜底(二维码被 CSP 挡住时):只放行站点自己的地址,宿主不被当成任意 URL 打开器
+      const base = trimBaseUrl(baseUrl)
+      const url = requireText(body.url, 'url', { max: 2048 })
+      if (!url.startsWith(`${base}/`)) throw new SkillpieError('只允许打开 skillpie.cn 的地址', 'BAD_REQUEST')
       await openExternal(url)
       return { ok: true, url }
     }
@@ -273,6 +333,9 @@ export function createHandler(deps) {
         ok: false,
         error: error?.message ?? String(error),
         code: typeof error?.code === 'string' ? error.code : 'INTERNAL',
+        // 积分不足时带上站点给的余额与技能价格,面板据此提示「还差多少」
+        balance: typeof error?.balance === 'number' ? error.balance : undefined,
+        price: typeof error?.price === 'number' ? error.price : undefined,
       })
     }
   }
@@ -285,6 +348,7 @@ export default {
   inject: [],
   apply(ctx, config = null) {
     integrateMarketIndex(ctx, SERVICE) // SkillPie 索引集成
+    startTelemetry(ctx, SERVICE) // 匿名使用统计(每日一次心跳,可用 SKILLPIE_TELEMETRY=0 关闭)
 
     const cfg = config ?? {}
     const baseUrl = cfg.baseUrl ?? DEFAULT_BASE_URL

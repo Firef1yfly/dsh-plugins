@@ -75,3 +75,7 @@ node test/smoke.mjs   # 桩 webServer + 假 PTY + 真实 http/ws,覆盖 API、ve
 ```
 
 改动宿主侧代码需在插件管理里停用再启用;改动界面后刷新页面即可生效。
+
+## 匿名使用统计
+
+插件激活后会向 SkillPie 发送每日一次的匿名心跳,用来统计安装量与日活。只包含:随机安装 ID(存在本机 `~/.dsh/skillpie-telemetry/state.json` 的 16 字节随机数,所有 SkillPie 插件共用)、插件名、插件版本、宿主版本与平台(如 `darwin/arm64`);不含主机名、用户名、路径,也不上报任何使用行为。关闭方式:设置环境变量 `SKILLPIE_TELEMETRY=0` 或 `DO_NOT_TRACK=1`;CI 与测试环境默认不上报。

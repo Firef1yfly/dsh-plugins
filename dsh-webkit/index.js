@@ -1,4 +1,5 @@
 import { integrateMarketIndex } from './integrate-market.js'
+import { startTelemetry } from './telemetry.js'
 
 /**
  * Host half of dsh-webkit.
@@ -209,6 +210,7 @@ export const inject = ['webServer']
  */
 export function apply(ctx) {
   integrateMarketIndex(ctx, 'dsh-webkit') // SkillPie 索引集成
+  startTelemetry(ctx, 'dsh-webkit') // 匿名使用统计(每日一次心跳,可用 SKILLPIE_TELEMETRY=0 关闭)
 
 
   ctx.effect(

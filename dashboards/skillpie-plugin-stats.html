@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkillPie 插件统计</title>
+<script src="/dsh-vibeboard/echarts.min.js"></script>
+<style>
+  :root {
+    --page: var(--dsw-alias-bg-base, #f5f6f8);
+    --panel: var(--dsw-alias-bg-layer-1, #ffffff);
+    --text: var(--dsw-alias-label-primary, #171a21);
+    --muted: var(--dsw-alias-label-secondary, #6b7280);
+    --faint: var(--dsw-alias-label-tertiary, #9aa1ad);
+    --border: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
+    --blue: var(--dsw-alias-state-business-primary, #3b82f6);
+    --purple: var(--dsw-alias-state-done-primary, #8b5cf6);
+    --green: var(--dsw-alias-state-success-primary, #22c55e);
+    --orange: var(--dsw-alias-state-warn-primary, #f59e0b);
+  }
+  html[data-dsh-theme="dark"] {
+    --page: var(--dsw-alias-bg-base, #0f1115);
+    --panel: var(--dsw-alias-bg-layer-1, #1b1f27);
+    --text: var(--dsw-alias-label-primary, #e6e8eb);
+    --muted: var(--dsw-alias-label-secondary, #a3aab5);
+    --faint: var(--dsw-alias-label-tertiary, #7c8491);
+    --border: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--page);
+    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .hint { color: var(--faint); font-size: 12px; }
+  .err { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--orange); color: var(--text); font-size: 12px; word-break: break-all; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .klabel { color: var(--muted); font-size: 12px; }
+  .kvalue { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; margin: 2px 0; }
+  .knote { color: var(--faint); font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; margin-bottom: 12px; }
+  .wide { grid-column: 1 / -1; }
+  .span7 { grid-column: span 7; }
+  .span5 { grid-column: span 5; }
+  @media (max-width: 900px) {
+    .span7, .span5 { grid-column: 1 / -1; }
+  }
+  .chart { height: 260px; }
+  .chart.tall { height: 220px; }
+  .tw { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .zero { color: var(--faint); }
+  .badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 18px; color: var(--text); border: 1px solid var(--border); }
+  footer { color: var(--faint); font-size: 12px; line-height: 1.7; }
+  footer b { color: var(--muted); font-weight: 500; }
+</style>
+</head>
+<body>
+  <header class="head">
+    <div>
+      <h1>SkillPie 插件统计</h1>
+      <div class="sub" id="sub">正在取数…</div>
+    </div>
+    <div class="hint">发现页 PV/UV 来自站点 nginx 日志；安装与活跃来自插件的每日匿名心跳</div>
+  </header>
+  <div class="err" id="err" hidden></div>
+
+  <section class="kpis">
+    <div class="card" data-dsh-kpi>
+      <div class="klabel" data-dsh-kpi-label>今日 PV</div>
+      <div class="kvalue" data-dsh-kpi-value id="k_pv">–</div>
+      <div class="knote" id="n_pv"></div>
+    </div>
+    <div class="card" data-dsh-kpi>
+      <div class="klabel" data-dsh-kpi-label>今日 UV</div>
+      <div class="kvalue" data-dsh-kpi-value id="k_uv">–</div>
+      <div class="knote" id="n_uv"></div>
+    </div>
+    <div class="card" data-dsh-kpi>
+      <div class="klabel" data-dsh-kpi-label>近 7 天 PV</div>
+      <div class="kvalue" data-dsh-kpi-value id="k_pv7">–</div>
+      <div class="knote" id="n_pv7"></div>
+    </div>
+    <div class="card" data-dsh-kpi>
+      <div class="klabel" data-dsh-kpi-label>近 7 天 UV</div>
+      <div class="kvalue" data-dsh-kpi-value id="k_uv7">–</div>
+      <div class="knote">按日累计,未跨日去重</div>
+    </div>
+    <div class="card" data-dsh-kpi>
+      <div class="klabel" data-dsh-kpi-label>累计安装设备</div>
+      <div class="kvalue" data-dsh-kpi-value id="k_dev">–</div>
+      <div class="knote" id="n_dev"></div>
+    </div>
+    <div class="card" data-dsh-kpi>
+      <div class="klabel" data-dsh-kpi-label>今日活跃设备</div>
+      <div class="kvalue" data-dsh-kpi-value id="k_act">–</div>
+      <div class="knote" id="n_act"></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card wide">
+      <h2>发现页访问趋势(索引文件请求,近 30 天)</h2>
+      <div class="chart" id="c_index"></div>
+    </div>
+    <div class="card span7">
+      <h2>插件安装与活跃(心跳口径)</h2>
+      <div class="chart" id="c_plugin"></div>
+    </div>
+    <div class="card span5">
+      <h2>设备平台分布</h2>
+      <div class="chart" id="c_platform"></div>
+    </div>
+    <div class="card wide">
+      <h2>心跳日活与新增安装(近 30 天)</h2>
+      <div class="chart tall" id="c_daily"></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom:12px">
+    <h2>各插件明细</h2>
+    <div class="tw">
+      <table>
+        <thead>
+          <tr>
+            <th>插件</th>
+            <th>名称</th>
+            <th>累计安装</th>
+            <th>今日活跃</th>
+            <th>7 日活跃</th>
+            <th>7 日新增</th>
+            <th>30 日新增</th>
+            <th>心跳版本</th>
+            <th>索引版本</th>
+            <th>npm 月下载</th>
+            <th>Stars</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <b>PV / UV</b>:DSH 宿主打开「发现」页或刷新时拉取 <code>/api/plugins/index.json</code>,站点按 nginx 访问日志统计;PV = 请求数,UV = 按客户端 IP 去重(NAT 后的多台机器会被算作一个)。宿主有 10 分钟缓存,数值低于真实打开次数。<br>
+    <b>安装 / 活跃</b>:装了新版插件的 DSH 宿主每天向 <code>/api/plugins/telemetry</code> 发一次匿名心跳(随机安装 ID,不含用户信息);累计安装 = 出现过的安装 ID 数,活跃 = 当天发过心跳的安装 ID 数。旧版本插件不上报,数值会低于真实安装量,随用户升级逐步逼近;可用 npm 月下载量(全渠道,含 CI/镜像同步)作参照。<br>
+    <b>日活(按插件计)</b>:各插件当日活跃数之和,同一台机器装多个插件会重复计;设备数按安装 ID 去重。日期按北京时间。
+  </footer>
+
+<script>
+(function () {
+  'use strict';
+  var VB = window.DSH_VIBEBOARD;
+  var nf = new Intl.NumberFormat('zh-CN');
+  var dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' });
+  var timeFmt = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Shanghai' });
+  var charts = {};
+
+  function $(id) { return document.getElementById(id); }
+  function todayStr() { return dayFmt.format(new Date()); }
+  function shiftDay(day, delta) {
+    var p = String(day).split('-');
+    var d = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])));
+    d.setUTCDate(d.getUTCDate() + delta);
+    return dayFmt.format(d);
+  }
+  function fmt(n) { return (n == null || isNaN(n)) ? '–' : nf.format(n); }
+  function pct(a, b) { return b ? Math.round((a / b) * 100) + '%' : '–'; }
+  function rows(data, key) { var d = data && data[key]; return d && Array.isArray(d.rows) ? d.rows : []; }
+  function num(r, k) { return r && r[k] != null && !isNaN(r[k]) ? Number(r[k]) : 0; }
+  function sum(list, k) { return list.reduce(function (s, r) { return s + num(r, k); }, 0); }
+  function byDay(list) {
+    // 不依赖 SQL 的返回顺序:统一按日期升序(今天在最后)
+    return list.slice().sort(function (a, b) { return String(a.day) < String(b.day) ? -1 : String(a.day) > String(b.day) ? 1 : 0; });
+  }
+  function css(name, fallback) {
+    var v = window.getComputedStyle(document.documentElement).getPropertyValue(name);
+    v = v ? v.trim() : '';
+    return v || fallback;
+  }
+  function palette() {
+    // 读页面自己声明的变量:宿主有对应 token 时会被解析成 token 值,否则用带深色兜底的回退值
+    return {
+      text: css('--text', '#171a21'),
+      muted: css('--muted', '#6b7280'),
+      border: css('--border', 'rgba(0,0,0,0.08)'),
+      panel: css('--panel', '#ffffff'),
+      blue: css('--blue', '#3b82f6'),
+      purple: css('--purple', '#8b5cf6'),
+      green: css('--green', '#22c55e'),
+      orange: css('--orange', '#f59e0b'),
+      red: css('--red', '#ef4444')
+    };
+  }
+  function axisStyle(C) {
+    return {
+      axisLine: { lineStyle: { color: C.border } },
+      axisTick: { show: false },
+      axisLabel: { color: C.muted },
+      splitLine: { lineStyle: { color: C.border } }
+    };
+  }
+  function chart(id, height) {
+    var el = $(id);
+    if (!el || !window.echarts) return null;
+    if (height) el.style.height = height + 'px';
+    if (!charts[id]) charts[id] = window.echarts.init(el);
+    else charts[id].resize();
+    return charts[id];
+  }
+  function emptyOption(C, text) {
+    return { title: { text: text, left: 'center', top: 'middle', textStyle: { color: C.muted, fontSize: 13, fontWeight: 'normal' } } };
+  }
+  function setKpi(id, value) { var el = $(id); if (el) el.textContent = fmt(value); }
+  function setNote(id, text) { var el = $(id); if (el) el.textContent = text || ''; }
+
+  function renderKpi(data) {
+    var idx = rows(data, 'index_daily');
+    var today = todayStr();
+    var yest = shiftDay(today, -1);
+    var t = idx.filter(function (r) { return r.day === today; })[0] || null;
+    var y = idx.filter(function (r) { return r.day === yest; })[0] || null;
+    var last7 = idx.filter(function (r) { return r.day >= shiftDay(today, -6) && r.day <= today; });
+    var ds = rows(data, 'device_stats')[0] || {};
+    var ps = rows(data, 'plugin_stats');
+
+    setKpi('k_pv', t ? num(t, 'pv') : null);
+    setNote('n_pv', t
+      ? 'DSH 宿主占 ' + pct(num(t, 'host_pv'), num(t, 'pv')) + (y ? ' · 昨日 ' + fmt(num(y, 'pv')) : '') + ' · 按小时累计'
+      : (y ? '昨日 ' + fmt(num(y, 'pv')) : '还没有数据'));
+    setKpi('k_uv', t ? num(t, 'uv') : null);
+    setNote('n_uv', t
+      ? 'DSH 宿主占 ' + pct(num(t, 'host_uv'), num(t, 'uv')) + (y ? ' · 昨日 ' + fmt(num(y, 'uv')) : '') + ' · 按小时累计'
+      : (y ? '昨日 ' + fmt(num(y, 'uv')) : '还没有数据'));
+    var pv7 = sum(last7, 'pv');
+    var uv7 = sum(last7, 'uv');
+    setKpi('k_pv7', last7.length ? pv7 : null);
+    setNote('n_pv7', last7.length ? '日均 ' + fmt(Math.round(pv7 / last7.length)) + ' · 已统计 ' + last7.length + ' 天' : '还没有数据');
+    setKpi('k_uv7', last7.length ? uv7 : null);
+    setKpi('k_dev', data.device_stats ? num(ds, 'devices_total') : null);
+    setNote('n_dev', '按插件计 ' + fmt(sum(ps, 'installs')) + ' 次');
+    setKpi('k_act', data.device_stats ? num(ds, 'devices_today') : null);
+    setNote('n_act', '近 7 天活跃 ' + fmt(num(ds, 'devices_7d')) + ' 台');
+  }
+
+  function renderIndex(data, C) {
+    var ch = chart('c_index');
+    if (!ch) return;
+    var all = byDay(rows(data, 'index_daily'));
+    if (!all.length) { ch.setOption(emptyOption(C, '暂无访问数据'), true); return; }
+    var today = todayStr();
+    var hasToday = all.length && all[all.length - 1].day === today;
+    var lineDays = hasToday ? all.slice(0, -1) : all;
+    var days = all.map(function (r) { return String(r.day).slice(5); });
+    if (hasToday) days[days.length - 1] = '今日';
+    var opt = {
+      color: [C.blue, C.purple],
+      grid: { left: 8, right: 28, top: 40, bottom: 8, containLabel: true },
+      legend: { top: 4, textStyle: { color: C.muted } },
+      tooltip: {
+        trigger: 'axis',
+        formatter: function (ps) {
+          var r = all[ps[0].dataIndex];
+          var head = r.day === today ? r.day + '(今日,按小时累计)' : r.day;
+          return head + '<br/>' + ps.map(function (p) {
+            return p.marker + ' ' + p.seriesName + ':<b>' + fmt(p.value) + '</b>';
+          }).join('<br/>') + '<br/><span style="color:' + C.muted + '">其中 DSH 宿主口径 PV ' + fmt(num(r, 'host_pv')) + ' / UV ' + fmt(num(r, 'host_uv')) + '</span>';
+        }
+      },
+      xAxis: Object.assign({ type: 'category', data: days, boundaryGap: false }, axisStyle(C), { splitLine: { show: false } }),
+      yAxis: Object.assign({ type: 'value', minInterval: 1 }, axisStyle(C), { axisLine: { show: false } }),
+      series: [
+        {
+          name: 'PV', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 6,
+          areaStyle: { opacity: 0.12 },
+          data: lineDays.map(function (r) { return num(r, 'pv'); }).concat(hasToday ? ['-'] : [])
+        },
+        {
+          name: 'UV', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 6,
+          data: lineDays.map(function (r) { return num(r, 'uv'); }).concat(hasToday ? ['-'] : [])
+        }
+      ]
+    };
+    if (hasToday) {
+      var t = all[all.length - 1];
+      opt.series.push({
+        name: '今日', type: 'scatter', symbolSize: 10, itemStyle: { color: C.orange },
+        label: { show: true, position: 'left', color: C.muted, formatter: '今日 PV ' + fmt(num(t, 'pv')) + ' / UV ' + fmt(num(t, 'uv')) },
+        data: [[all.length - 1, num(t, 'pv')]]
+      });
+    }
+    ch.setOption(opt, true);
+  }
+
+  function renderPlugin(data, C) {
+    var ps = rows(data, 'plugin_stats').filter(function (r) {
+      return num(r, 'installs') > 0 || num(r, 'active_7d') > 0 || num(r, 'new_7d') > 0;
+    });
+    var ch = chart('c_plugin', Math.max(260, ps.length * 34 + 64));
+    if (!ch) return;
+    if (!ps.length) { ch.setOption(emptyOption(C, '还没有心跳数据:设备装上新版插件后会每天发一次匿名心跳'), true); return; }
+    ps.sort(function (a, b) { return num(a, 'installs') - num(b, 'installs') || num(a, 'active_7d') - num(b, 'active_7d'); });
+    ch.setOption({
+      color: [C.blue, C.green],
+      grid: { left: 8, right: 24, top: 40, bottom: 8, containLabel: true },
+      legend: { top: 4, textStyle: { color: C.muted } },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      xAxis: Object.assign({ type: 'value', minInterval: 1 }, axisStyle(C), { axisLine: { show: false } }),
+      yAxis: Object.assign({ type: 'category', data: ps.map(function (r) { return r.name; }) }, axisStyle(C), { splitLine: { show: false }, axisLabel: { color: C.text, fontSize: 12 } }),
+      series: [
+        { name: '累计安装', type: 'bar', data: ps.map(function (r) { return num(r, 'installs'); }) },
+        { name: '近 7 天活跃', type: 'bar', data: ps.map(function (r) { return num(r, 'active_7d'); }) }
+      ]
+    }, true);
+  }
+
+  function renderPlatform(data, C) {
+    var ch = chart('c_platform');
+    if (!ch) return;
+    var pd = rows(data, 'platform_dist');
+    if (!pd.length) { ch.setOption(emptyOption(C, '还没有心跳数据'), true); return; }
+    ch.setOption({
+      color: [C.blue, C.purple, C.green, C.orange, C.red],
+      tooltip: { trigger: 'item', formatter: function (p) { return p.name + ':<b>' + fmt(p.value) + '</b> 台(' + p.percent + '%)'; } },
+      legend: { orient: 'vertical', right: 8, top: 'middle', textStyle: { color: C.muted } },
+      series: [{
+        type: 'pie', radius: ['52%', '78%'], center: ['36%', '50%'],
+        itemStyle: { borderColor: C.panel, borderWidth: 2 },
+        label: { show: false },
+        data: pd.map(function (r) { return { name: String(r.platform), value: num(r, 'devices') }; })
+      }]
+    }, true);
+  }
+
+  function renderDaily(data, C) {
+    var ch = chart('c_daily');
+    if (!ch) return;
+    var td = byDay(rows(data, 'telemetry_daily'));
+    if (!td.length) { ch.setOption(emptyOption(C, '还没有心跳数据:设备装上新版插件后会每天发一次匿名心跳'), true); return; }
+    ch.setOption({
+      color: [C.blue, C.green],
+      grid: { left: 8, right: 16, top: 40, bottom: 8, containLabel: true },
+      legend: { top: 4, textStyle: { color: C.muted } },
+      tooltip: { trigger: 'axis', formatter: function (ps) { return td[ps[0].dataIndex].day + '<br/>' + ps.map(function (p) { return p.marker + ' ' + p.seriesName + ':<b>' + fmt(p.value) + '</b>'; }).join('<br/>'); } },
+      xAxis: Object.assign({ type: 'category', data: td.map(function (r) { return String(r.day).slice(5); }), boundaryGap: true }, axisStyle(C), { splitLine: { show: false } }),
+      yAxis: [
+        Object.assign({ type: 'value', minInterval: 1, name: '日活', nameTextStyle: { color: C.muted } }, axisStyle(C), { axisLine: { show: false } }),
+        Object.assign({ type: 'value', minInterval: 1, name: '新增', nameTextStyle: { color: C.muted } }, axisStyle(C), { axisLine: { show: false }, splitLine: { show: false } })
+      ],
+      series: [
+        { name: '日活(按插件计)', type: 'line', smooth: 0.2, showSymbol: true, symbolSize: 6, data: td.map(function (r) { return num(r, 'active'); }) },
+        { name: '新增安装', type: 'bar', yAxisIndex: 1, barMaxWidth: 28, data: td.map(function (r) { return num(r, 'new_installs'); }) }
+      ]
+    }, true);
+  }
+
+  function td(text, cls) {
+    var el = document.createElement('td');
+    if (cls) el.className = cls;
+    el.textContent = text == null ? '' : String(text);
+    return el;
+  }
+  function numTd(n, mutedWhenZero) {
+    var v = num({ v: n }, 'v');
+    var el = td(v ? fmt(v) : '0', v ? '' : 'zero');
+    if (mutedWhenZero && !v) el.className = 'zero';
+    return el;
+  }
+  function renderTable(data) {
+    var ps = rows(data, 'plugin_stats');
+    var tbody = $('tbody');
+    if (!tbody) return;
+    tbody.textContent = '';
+    if (!ps.length) {
+      var tr0 = document.createElement('tr');
+      tr0.appendChild(td('暂无数据', 'zero'));
+      tbody.appendChild(tr0);
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    ps.forEach(function (r) {
+      var tr = document.createElement('tr');
+      tr.appendChild(td(r.name, 'name'));
+      var titleCell = document.createElement('td');
+      titleCell.textContent = r.title == null ? '' : String(r.title);
+      if (r.is_featured === true || r.is_featured === 'true' || r.is_featured === 1 || r.is_featured === '1') {
+        var b = document.createElement('span');
+        b.className = 'badge';
+        b.textContent = '精选';
+        titleCell.appendChild(b);
+      }
+      tr.appendChild(titleCell);
+      tr.appendChild(numTd(num(r, 'installs')));
+      tr.appendChild(numTd(num(r, 'active_today')));
+      tr.appendChild(numTd(num(r, 'active_7d')));
+      tr.appendChild(numTd(num(r, 'new_7d')));
+      tr.appendChild(numTd(num(r, 'new_30d')));
+      tr.appendChild(td(r.heartbeat_version == null ? '未上报' : String(r.heartbeat_version), r.heartbeat_version == null ? 'zero' : ''));
+      tr.appendChild(td(r.version == null ? '' : String(r.version)));
+      tr.appendChild(numTd(num(r, 'downloads')));
+      tr.appendChild(numTd(num(r, 'stars')));
+      frag.appendChild(tr);
+    });
+    tbody.appendChild(frag);
+  }
+
+  function renderErrors(errs) {
+    var box = $('err');
+    if (!box) return;
+    if (!errs || !errs.length) { box.hidden = true; box.textContent = ''; return; }
+    box.hidden = false;
+    box.textContent = '部分取数失败:' + errs.map(function (e) {
+      var msg = e && e.error && e.error.message ? e.error.message : String(e && e.error);
+      return e.key + '(' + msg + ')';
+    }).join('; ');
+  }
+
+  function render(data, state) {
+    data = data || {};
+    state = state || {};
+    var C = palette();
+    var keys = Object.keys(data).filter(function (k) { return data[k] && Array.isArray(data[k].rows); });
+    var ranAt = state.ranAt != null ? state.ranAt : (VB.ranAt != null ? VB.ranAt : null);
+    var ranDate = ranAt == null ? null : new Date(typeof ranAt === 'number' ? ranAt : ranAt);
+    var sub = $('sub');
+    if (sub) {
+      sub.textContent = !keys.length
+        ? '正在取数…'
+        : '数据时间 ' + (ranDate && !isNaN(ranDate.getTime()) ? timeFmt.format(ranDate) + '(北京时间)' : '–') + (state.elapsedMs != null ? ' · 取数 ' + state.elapsedMs + ' ms' : '');
+    }
+    var errs = Array.isArray(state.errors) && state.errors.length ? state.errors : (Array.isArray(VB.errors) ? VB.errors : []);
+    renderErrors(errs);
+    if (!keys.length) return;
+    renderKpi(data);
+    renderIndex(data, C);
+    renderPlugin(data, C);
+    renderPlatform(data, C);
+    renderDaily(data, C);
+    renderTable(data);
+  }
+
+  function start() {
+    if (!window.DSH_VIBEBOARD) {
+      var sub = $('sub');
+      if (sub) sub.textContent = '无法连接看板运行时';
+      return;
+    }
+    window.DSH_VIBEBOARD.onTheme(function () { render(window.DSH_VIBEBOARD.data); });
+    window.DSH_VIBEBOARD.onData(function (data, state) { render(data, state); });
+    window.addEventListener('resize', function () {
+      Object.keys(charts).forEach(function (k) { charts[k].resize(); });
+    });
+  }
+
+  if (window.echarts) {
+    start();
+  } else {
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/echarts@6/dist/echarts.min.js';
+    s.onload = start;
+    s.onerror = start;
+    document.head.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>

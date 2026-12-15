@@ -184,6 +184,10 @@ gw.onChange(cb)                              // 挂载表或链路状态变化�
 - `node test/perf-smoke.mjs` — 流畅度相关:控制通道压缩协商、哈希资源 immutable 缓存头、HTML 流式注入、无进展超时与宿主中止、上行背压、空闲判定/退避/休眠唤醒、十余 MiB 的会话快照大帧穿过中转、超限帧只断单条链路且中转不崩
 - `node test/live-check.mjs [origin] [code]` — 对真实宿主进程的只读冒烟(页面壳/shim/属主 API 可达性)
 
+## 匿名使用统计
+
+插件激活后会向 SkillPie 发送每日一次的匿名心跳,用来统计安装量与日活。只包含:随机安装 ID(存在本机 `~/.dsh/skillpie-telemetry/state.json` 的 16 字节随机数,所有 SkillPie 插件共用)、插件名、插件版本、宿主版本与平台(如 `darwin/arm64`);不含主机名、用户名、路径,也不上报任何使用行为。关闭方式:设置环境变量 `SKILLPIE_TELEMETRY=0` 或 `DO_NOT_TRACK=1`;CI 与测试环境默认不上报。
+
 ## License
 
 MIT

@@ -6,9 +6,9 @@
  *   不再注册侧栏面板;中英词典键与占位符一致
  * - 市场列表:挂载即取 me / categories / installed / list;卡片带价格标签、作者与下载数
  * - 免费技能点「安装」→ install → 成功提示带安装路径、卡片变「已安装」
- * - 付费技能未登录点「¥价格解锁」→ pair-start(带 next)→ 轮询 pair-poll → authorized
- *   → open-external 技能页 → install-if-unlocked(先 purchase 后 installed)→ 自动装上
- * - 等待中的流程记在 sessionStorage:切走 tab(卸载)再回来(重新挂载)接着轮询
+ * - 付费技能未登录点「N积分」(解锁图标)→ pair-start(带 next)→ 轮询 pair-poll → authorized
+ *   → 先试装 install(会员覆盖的直接装上)→ NEED_PURCHASE → 弹解锁确认 → purchase(扣积分并安装)
+ * - 进行中的流程记在 sessionStorage:切走 tab(卸载)再回来(重新挂载)接着轮询
  * - 详情:付费未解锁不给 SKILL.md 全文;已安装视图能看 SKILL.md
  * - 列表接口网络失败 → 错误态 + 重试
  *
@@ -50,6 +50,8 @@ const React = {
     if (!cells.has(k)) cells.set(k, { current: initial })
     return cells.get(k)
   },
+  // useLayoutEffect 与 useEffect 同一套格(桩里不分提交时机)
+  useLayoutEffect: (effect, deps) => React.useEffect(effect, deps),
   useEffect(effect, deps) {
     const k = `e:${key()}`
     const last = cells.get(k)
@@ -65,7 +67,8 @@ function render(node) {
   if (node === null || node === undefined || node === false || node === true) return null
   if (Array.isArray(node)) return node.flatMap((item) => render(item)).filter((item) => item !== null)
   if (typeof node === 'object') {
-    if (typeof node.type === 'function') return render(run(node.type.name || 'anon', () => node.type(node.props)))
+    // 带 key 的组件各占一套钩子格(真实 React 换 key = 重新挂载、状态清零):key 拼进组件名,同组件不同 key 互不串状态
+    if (typeof node.type === 'function') return render(run(`${node.type.name || 'anon'}${node.key != null ? `#${node.key}` : ''}`, () => node.type(node.props)))
     return { ...node, props: node.props ?? {}, children: render(node.children) }
   }
   return String(node)
@@ -104,6 +107,9 @@ const cards = (tree) => findAll(tree, (n) => n.type === 'li' && hasClass(n, 'dsh
 const strips = (tree) => findAll(tree, (n) => hasClass(n, 'dsh-skillpie-strip'))
 const stripText = (tree) => strips(tree).map(textOf).join(' | ')
 const links = (tree) => findAll(tree, (n) => n.type === 'a')
+const dialogs = (tree) => findAll(tree, (n) => n.props?.role === 'dialog')
+/** 空态 / 加载态(State 组件)的文案:渲染后的 .dsh-skillpie-state 块里的文字,拼成一段。 */
+const stateText = (tree) => findAll(tree, (n) => hasClass(n, 'dsh-skillpie-state')).map(textOf).join(' | ')
 /** fetch 的 then 回调在微任务里落地,渲染前先让出几个宏任务。 */
 const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0)) }
 /** 渲染一帧:render → flushEffects → 等异步落地 → 再渲染(effect 里的 setState 要下一帧才看得到)。 */
@@ -194,25 +200,27 @@ const Component = registered.find((item) => item.name === 'plugins.tab')?.Compon
 /* ── 场景数据 ─────────────────────────────────────────────────────────── */
 const now = Date.now()
 const SKILLS = [
-  { id: '1', name: 'Grill', normalizedName: 'grill', category: '通用技能', description: '拷问方案直到共识', isFree: true, price: 0, downloadCount: 1234, likeCount: 5, isFeatured: true, ownerDisplayName: '林春成', versionNo: '7', updatedAt: now },
-  { id: '2', name: 'Diagram', normalizedName: 'diagram', category: '办公效率', description: '一句话生成架构图', isFree: false, price: 299, downloadCount: 99, likeCount: 1, isFeatured: false, ownerDisplayName: 'SkillPie', updatedAt: now },
-  { id: '3', name: 'Dbmate', normalizedName: 'dbmate', category: '开发工具', description: '数据库迁移', isFree: false, price: 199, downloadCount: 7, likeCount: 0, isFeatured: false, ownerDisplayName: 'SkillPie', updatedAt: now },
+  { id: '1', name: 'Grill', normalizedName: 'grill', ownerUserId: 'u1', category: '通用技能', description: '拷问方案直到共识', isFree: true, price: 0, downloadCount: 1234, likeCount: 5, isFeatured: true, ownerDisplayName: '林春成', versionNo: '7', updatedAt: now },
+  { id: '2', name: 'Diagram', normalizedName: 'diagram', ownerUserId: 'u2', category: '办公效率', description: '一句话生成架构图', isFree: false, price: 299, downloadCount: 99, likeCount: 1, isFeatured: false, ownerDisplayName: 'SkillPie', updatedAt: now },
+  { id: '3', name: 'Dbmate', normalizedName: 'dbmate', ownerUserId: 'u2', category: '开发工具', description: '数据库迁移', isFree: false, price: 199, downloadCount: 7, likeCount: 0, isFeatured: false, ownerDisplayName: 'SkillPie', updatedAt: now },
 ]
 // 「最近收录」栏(sort=latest)自己的数据:与主列表分开,好分别断言;头像覆盖「站内相对地址 / 绝对地址 / 没有头像」
 const LATEST = [
-  { id: '9', name: '云日记', normalizedName: 'cloud-diary', category: '通用技能', description: '记录每天的心情', isFree: false, price: 99, downloadCount: 4200000, likeCount: 0, isFeatured: false, ownerDisplayName: '易守成', ownerAvatarUrl: 'https://skillpie.cn/uploads/avatars/9.png', updatedAt: now },
-  { id: '10', name: 'Nacos', normalizedName: 'nacos', category: '开发工具', description: '服务注册与配置中心', isFree: true, price: 0, downloadCount: 8120, likeCount: 3, isFeatured: false, ownerDisplayName: '林春成', ownerAvatarUrl: '/uploads/avatars/u1.png', versionNo: 12, updatedAt: now },
-  { id: '11', name: 'Redis 工具', normalizedName: 'redis', category: '开发工具', description: '缓存查询', isFree: true, price: 0, downloadCount: 61, likeCount: 0, isFeatured: false, ownerDisplayName: 'SkillPie', updatedAt: now },
+  { id: '9', name: '云日记', normalizedName: 'cloud-diary', ownerUserId: 'u9', category: '通用技能', description: '记录每天的心情', isFree: false, price: 99, downloadCount: 4200000, likeCount: 0, isFeatured: false, ownerDisplayName: '易守成', ownerAvatarUrl: 'https://skillpie.cn/uploads/avatars/9.png', updatedAt: now },
+  { id: '10', name: 'Nacos', normalizedName: 'nacos', ownerUserId: 'u9', category: '开发工具', description: '服务注册与配置中心', isFree: true, price: 0, downloadCount: 8120, likeCount: 3, isFeatured: false, ownerDisplayName: '林春成', ownerAvatarUrl: '/uploads/avatars/u1.png', versionNo: 12, updatedAt: now },
+  { id: '11', name: 'Redis 工具', normalizedName: 'redis', ownerUserId: 'u9', category: '开发工具', description: '缓存查询', isFree: true, price: 0, downloadCount: 61, likeCount: 0, isFeatured: false, ownerDisplayName: 'SkillPie', updatedAt: now },
 ]
 const scenario = {
   user: null,
   purchased: false,
   installed: [],
   pollStatus: 'pending',
-  unlock: { installed: false, reason: 'purchase' },
+  purchaseError: null,
   listError: null,
   pairOpened: true,
   publishError: null, // { code, error }:publish 一律失败的开关
+  emptyList: false, // 列表直接回空(不限条件)
+  hasMoreAfterExclude: false, // 一页全被剔掉(都是已安装)却还有下一页
 }
 function respond(body) {
   switch (body.action) {
@@ -223,10 +231,15 @@ function respond(body) {
     case 'purchases': return { ok: true, purchases: scenario.purchased ? [{ skillId: '2', skillName: 'Diagram', normalizedName: 'diagram', price: 299, purchasedAt: 'x' }] : [] }
     case 'list': {
       if (scenario.listError) return { ok: false, error: 'network down', code: 'NETWORK' }
-      if (body.sort === 'latest') return { ok: true, skills: LATEST, nextCursor: null, totalCount: LATEST.length }
+      // 真实宿主:按 ownerUserId 让站点过滤、取回后剔掉 exclude 里的(已安装的)并凑满一页;桩里照做
+      const drop = (skills) => skills.filter((skill) => !(body.exclude || []).includes(skill.normalizedName))
+      if (body.sort === 'latest') return { ok: true, skills: drop(LATEST), nextCursor: null, totalCount: LATEST.length }
+      if (scenario.emptyList) return { ok: true, skills: [], nextCursor: null, totalCount: 0 }
       const filter = body.filter
-      const skills = SKILLS.filter((skill) => !filter || (filter === 'free') === Boolean(skill.isFree))
-      return { ok: true, skills, nextCursor: body.cursor || skills.length > 2 ? null : 'cursor-2', totalCount: skills.length }
+      const matched = SKILLS.filter((skill) => !body.ownerUserId || skill.ownerUserId === body.ownerUserId).filter((skill) => !filter || (filter === 'free') === Boolean(skill.isFree))
+      const skills = drop(matched)
+      const nextCursor = body.cursor || matched.length === 0 || matched.length > 2 ? null : 'cursor-2' // 原本就是:超过一页(>2)才算还有下一页
+      return { ok: true, skills, nextCursor: !body.cursor && scenario.hasMoreAfterExclude && skills.length === 0 && matched.length > 0 ? 'cursor-2' : nextCursor, totalCount: matched.length }
     }
     case 'uninstall': scenario.installed = scenario.installed.filter((n) => n !== body.name); return { ok: true, result: { normalizedName: body.name, path: `/Users/me/.agents/skills/${body.name}` } }
     case 'detail': {
@@ -239,13 +252,31 @@ function respond(body) {
       scenario.installed = [...scenario.installed.filter((n) => n !== skill.normalizedName), skill.normalizedName]
       return { ok: true, result: { status: body.update ? 'updated' : 'installed', normalizedName: skill.normalizedName, path: `/Users/me/.agents/skills/${skill.normalizedName}` } }
     }
-    case 'install-if-unlocked': {
-      if (scenario.unlock.installed) scenario.installed = [...scenario.installed, body.name]
-      return { ok: true, ...scenario.unlock, result: { status: 'installed', normalizedName: body.name, path: `/Users/me/.agents/skills/${body.name}` } }
+    case 'purchase': {
+      const skill = SKILLS.find((item) => String(item.id) === String(body.id))
+      if (scenario.purchaseError) return { ok: false, error: scenario.purchaseError.error, code: scenario.purchaseError.code, balance: scenario.purchaseError.balance }
+      scenario.purchased = true
+      if (!scenario.installed.includes(skill.normalizedName)) scenario.installed = [...scenario.installed, skill.normalizedName]
+      scenario.user = { ...scenario.user, skillPoints: scenario.user.skillPoints - skill.price }
+      return { ok: true, purchased: true, balance: scenario.user.skillPoints, result: { status: 'installed', normalizedName: skill.normalizedName, path: `/Users/me/.agents/skills/${skill.normalizedName}` } }
     }
+
     case 'pair-start': return { ok: true, code: 'c1', loginUrl: 'https://skillpie.cn/login?login_code=c1', expiresAt: now + 9e5, opened: scenario.pairOpened }
     case 'pair-poll': return { ok: true, status: scenario.pollStatus, user: scenario.pollStatus === 'authorized' ? { id: 'u1', username: 'jensen', displayName: 'Jensen' } : undefined }
     case 'open-external': return { ok: true, url: `https://skillpie.cn/skills?skill=${body.name ?? ''}` }
+    case 'open-url': return { ok: true, url: body.url }
+    case 'recharge-packages': return { ok: true, packages: [{ id: 'sp100', points: 100, price: 10, bonus: 0 }, { id: 'sp650', points: 650, price: 59, bonus: 60 }, { id: 'sp4990', points: 4990, price: 399, bonus: 1000, badge: '最划算' }] }
+    case 'membership': return { ok: true, membership: scenario.membership }
+    case 'recharge-create': {
+      const pkg = { sp100: [10, 100, 0], sp650: [59, 650, 60], sp4990: [399, 4990, 1000] }[body.packageId]
+      return { ok: true, order: { orderNo: 'RC1', amount: pkg[0], points: pkg[1], bonus: pkg[2], payMode: 'qrcode', payUrl: 'https://skillpie.cn/api/payments/pay?orderNo=RC1', payQrcodeUrl: 'https://id.skillpie.cn/qr/RC1.png', expiresAt: now + 18e5 } }
+    }
+    case 'membership-create': {
+      if (scenario.membershipError) return { ok: false, error: scenario.membershipError.error, code: scenario.membershipError.code }
+      return { ok: true, order: { orderNo: 'MBR1', amount: 79, tier: 'GOLD', tierLabel: '黄金会员', originalPrice: 99, payMode: 'qrcode', payUrl: 'https://skillpie.cn/api/payments/pay?orderNo=MBR1', payQrcodeUrl: 'https://id.skillpie.cn/qr/MBR1.png', expiresAt: now + 18e5 } }
+    }
+    case 'order-status': return { ok: true, orderNo: body.orderNo, status: scenario.orderStatus ?? 'PENDING' }
+    case 'order-cancel': scenario.orderStatus = 'CANCELLED'; return { ok: true, cancelled: true }
     case 'skill-file': return { ok: true, normalizedName: body.name, text: `# ${body.name}\nbody` }
     case 'publish-inspect-all': {
       if (scenario.inspectAllError) return { ok: false, error: scenario.inspectAllError.error, code: scenario.inspectAllError.code }
@@ -271,6 +302,8 @@ function respond(body) {
   }
 }
 const callsOf = (action) => calls.filter((call) => call.action === action)
+// 等付款的倒计时 / 轮询都挂在假 interval 上:按周期触发
+const fireInterval = (ms) => { for (const { fn, ms: period } of [...intervals.values()]) if (period === ms) fn() }
 const fireFocus = async () => { for (const listener of [...focusListeners]) listener(); await settle() }
 
 /* ── 1. 注册形态 ───────────────────────────────────────────────────────── */
@@ -289,7 +322,9 @@ const fireFocus = async () => { for (const listener of [...focusListeners]) list
   for (const key of zhKeys) assert.equal(placeholders(dictionaries.en[key]), placeholders(dictionaries.zh[key]), `占位符一致: ${key}`)
   assert.ok(styleElement && styleElement.id === 'dsh-skillpie-style', '样式表挂进 <head>')
   assert.doesNotMatch(styleElement.textContent, /#[0-9a-f]{3,8}\b|rgb\(|px\s*solid\s+(#|rgb)/i, '样式只用主题 token')
-  assert.match(styleElement.textContent, /\.dsh-skillpie-card\{position:relative/, '卡片行与「发现」同结构')
+  assert.match(styleElement.textContent, /\.dsh-skillpie-cards\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, '技能列表是两列网格')
+assert.match(styleElement.textContent, /@container \(max-width:640px\)\{\.dsh-skillpie-cards\{grid-template-columns:1fr\}/, '窄栏时列表退成单列')
+assert.match(styleElement.textContent, /\.dsh-skillpie-card\{position:relative[^}]*flex-direction:column/, '卡片纵向排(不再是通栏一行)')
   const rootRule = /\.dsh-skillpie\{([^}]*)\}/.exec(styleElement.textContent)?.[1] ?? ''
   assert.ok(rootRule.includes('flex-direction:column'), '根节点是列向 flex 容器')
   assert.doesNotMatch(rootRule, /position:absolute|inset:0|overflow/, 'tab 根节点走文档流(插件页自己滚动,不自带滚动条)')
@@ -306,10 +341,12 @@ assert.ok(listCalls.length >= 1)
 assert.equal(listCalls[0].limit, 24)
 assert.equal(listCalls[0].filter, undefined, '默认全部')
 assert.equal(cards(tree).length, 3, '三张卡片')
+assert.deepEqual(callsOf('list').filter((call) => call.sort !== 'latest').at(-1).exclude, [], '列表请求带 exclude 字段(没装过技能时是空数组)')
 const grill = cards(tree).find((card) => card.props['data-skill-name'] === 'grill')
-assert.ok(textOf(grill).includes('Grill') && textOf(grill).includes('精选'), '精选标签')
+assert.ok(textOf(grill).includes('Grill'), '卡片显示技能名')
+assert.ok(!textOf(grill).includes('精选'), '卡片不再显示精选标签')
 assert.ok(!textOf(grill).includes('免费'), '免费技能不再标「免费」')
-// 卡片结构:标题行(名字 … 操作按钮)→ 小字次要信息(作者 · 下载 · 赞)→ 简介
+// 卡片结构:标题行(名字 … 操作按钮)→ 小字次要信息(作者 · 下载 · 赞)→ 两行简介
 const mainOf = (card) => findAll(card, (n) => hasClass(n, 'dsh-skillpie-card-main'))[0]
 const [titleRow, metaRow, descRow] = mainOf(grill).props.children
 assert.ok(hasClass(titleRow, 'dsh-skillpie-card-title') && findAll(titleRow, (n) => hasClass(n, 'dsh-skillpie-card-end')).length === 1, '操作按钮在标题行右端')
@@ -322,7 +359,8 @@ assert.equal(findAll(findAll(grill, (n) => hasClass(n, 'dsh-skillpie-stats'))[0]
 assert.ok(textOf(meta(grill)).includes('林春成') && !textOf(meta(grill)).includes('作者'), '作者只显示名字,不带「作者」二字')
 assert.equal(findAll(grill, (n) => hasClass(n, 'dsh-skillpie-avatar-fallback')).length, 1, '没有头像地址时用首字圆点')
 assert.equal(findAll(grill, (n) => hasClass(n, 'dsh-skillpie-tag') && textOf(n) === '通用技能').length, 1, '分类以标签显示')
-assert.equal(textOf(findAll(grill, (n) => hasClass(n, 'dsh-skillpie-invoke'))[0]), '/grill', '技能名后带调用标签')
+assert.equal(findAll(grill, (n) => hasClass(n, 'dsh-skillpie-invoke')).length, 0, '卡片不再显示 /xxx 调用名标签')
+assert.ok(!textOf(grill).includes('/grill'), '卡片文本里没有调用指令')
 assert.ok(!/共 [\d,]+ 个技能|已显示/.test(textOf(tree)), '不再显示「共 X 个技能」一行')
 // 「最近收录」:无条件浏览时出现,一栏独立取 sort=latest
 const rail = () => findAll(tree, (n) => hasClass(n, 'dsh-skillpie-rail'))[0]
@@ -337,32 +375,31 @@ assert.equal(railCards().length, 3, '最近收录一屏三张')
   assert.ok(hasClass(railTitle, 'dsh-skillpie-card-title') && findAll(railTitle, (n) => hasClass(n, 'dsh-skillpie-card-end')).length === 1, '小卡片:操作按钮在标题行右端')
   assert.ok(railMeta?.type?.name === 'MetaRow' && hasClass(railDesc, 'dsh-skillpie-desc'), '小卡片:作者/下载/赞紧随标题行其下')
   assert.ok(!textOf(railCards()[1]).includes('免费'), '小卡片也不标「免费」')
-  // 小卡不换行:标题行只有名字(精选标签挪到小字行;价格只在解锁按钮里,不再单独标价),三张卡等高、底部不留白
+  // 小卡不换行:标题行只有名字;价格只在解锁按钮里(不单独标价),精选标签不再显示;三张卡等高、底部不留白
   for (const card of railCards()) {
     const lead = findAll(card, (n) => hasClass(n, 'dsh-skillpie-card-lead'))[0]
     const kids = Array.isArray(lead.props.children) ? lead.props.children : [lead.props.children]
     assert.equal(kids.length, 1, '小卡标题行只有名字')
     assert.equal(card.props.children[1].props.category, false, '小卡小字行不带分类标签')
     const skill = LATEST.find((item) => item.normalizedName === card.props['data-skill-name'])
-    const hasTag = !!skill.isFeatured
-    const tags = (card.props.children[1].props.tags || []).filter(Boolean)
-    assert.equal(tags.length > 0, hasTag, '精选标签在小字行')
-    assert.ok(!tags.some((tag) => tag.key === 'paid'), '付费小卡不再单独标价(价格在解锁按钮里)')
-    const price = `¥${(skill.price / 100).toFixed(2)}`
-    assert.ok(buttonNamed(card, '安装') !== undefined || buttonNamed(card, `${price}解锁`) !== undefined, '小卡按钮带价格或安装')
+    assert.equal(card.props.children[1].props.tags, undefined, '小卡小字行不带标签(精选、价格都不显示;价格在解锁按钮里)')
+    assert.ok(!textOf(card).includes('精选'), '小卡不显示精选标签')
+    const price = `${skill.price}积分`
+    assert.ok(buttonNamed(card, '安装') !== undefined || buttonNamed(card, `${price}`) !== undefined, '小卡按钮带价格或安装')
   }
 }
 assert.equal(latestCalls().length, 1)
-assert.equal(latestCalls()[0].limit, 9)
+assert.equal(latestCalls()[0].limit, 15, '多取几张(15):剔掉已安装的之后还铺得满 3 屏')
+assert.deepEqual(latestCalls()[0].exclude, [], '最近收录请求带上要剔掉的已安装名(此时一个都没装)')
 assert.equal(latestCalls()[0].cursor, undefined)
 assert.equal(cards(tree).length, 3, '最近收录栏的卡片不混进主列表')
 assert.equal(findAll(railCards()[0], (n) => n.type === 'img').length, 1, '绝对地址的头像显示成图片')
 assert.equal(findAll(railCards()[1], (n) => hasClass(n, 'dsh-skillpie-avatar-fallback')).length, 1, '宿主没补全的相对地址按没有头像处理(补全由宿主侧负责)')
-assert.ok(buttonNamed(railCards()[0], '¥0.99解锁') && buttonNamed(railCards()[1], '安装'), '最近收录栏的卡片可直接安装')
+assert.ok(buttonNamed(railCards()[0], '99积分') && buttonNamed(railCards()[1], '安装'), '最近收录栏的卡片可直接安装')
 assert.ok(statText(railCards()[0]).includes('↓ 4.2M') && statText(railCards()[0]).includes('★ 0') && !statText(railCards()[0]).includes('v'), '百万级写成 4.2M;没有赞显示 ★ 0;站点没给版本号就不显示')
 assert.ok(statText(railCards()[1]).includes('v12') && statText(railCards()[1]).includes('↓ 8.1k') && statText(railCards()[1]).includes('★ 3'), '数字型版本号也显示成 vN')
 // 自动翻页:每 5 秒翻一屏、末屏绕回第一屏;悬停/聚焦时暂停;手动按钮到头就停
-assert.equal(latestCalls()[0].limit, 9, '「最近收录」一次取 9 张')
+assert.equal(latestCalls()[0].limit, 15, '「最近收录」多取几张(15):剔掉已安装的之后还铺得满 3 屏(9),展示时只留 9')
 const railEl = rail()
 assert.ok(railEl.props.ref && typeof railEl.props.onMouseEnter === 'function', '滚动条挂了 ref 与悬停暂停')
 const scrolls = []
@@ -400,10 +437,10 @@ tickIntervals()
 assert.equal(scrolls.length, 1, '只有一屏时不自动翻页')
 railEl.props.ref.current = null
 const diagram = cards(tree).find((card) => card.props['data-skill-name'] === 'diagram')
-assert.ok(textOf(diagram).includes('¥2.99') && !findAll(diagram, (n) => n.key === 'paid').length, '价格按元显示(只在解锁按钮里,卡片不再单独标价)')
-assert.ok(buttonNamed(diagram, '¥2.99解锁'), '未登录时付费技能也显示「¥价格解锁」(点了先走配对登录)')
+assert.ok(textOf(diagram).includes('299积分') && !findAll(diagram, (n) => n.key === 'paid').length, '价格按积分显示(只在解锁按钮里,卡片不再单独标价)')
+assert.ok(buttonNamed(diagram, '299积分'), '未登录时付费技能也显示「N积分」(点了先走配对登录)')
 assert.ok(buttonNamed(tree, '登录 SkillPie'), '未登录显示登录按钮')
-assert.ok(buttonNamed(tree, '已安装技能'), '已安装技能入口')
+assert.ok(buttonNamed(tree, '已安装'), '已安装入口')
 assert.equal(strips(tree).length, 0, '没有进行中的流程时不出条幅')
 
 // 筛选:免费 → list 带 filter=free;排序/分类变化同样触发重取
@@ -500,25 +537,34 @@ tree = await frame(Component)
 assert.ok(rail(), '回到「全部」最近收录栏重新出现')
 
 /* ── 3. 免费技能直接安装 ─────────────────────────────────────────────── */
+const listCallsBeforeInstall = callsOf('list').filter((call) => call.sort !== 'latest').length
 buttonNamed(cards(tree).find((card) => card.props['data-skill-name'] === 'grill'), '安装').props.onClick()
 tree = await frame(Component)
 const grillInstall = callsOf('install').at(-1)
 assert.equal(grillInstall.name, 'grill')
 assert.equal(grillInstall.update, false)
 assert.ok(stripText(tree).includes('已安装「Grill」到 /Users/me/.agents/skills/grill'), '成功提示带安装路径')
-assert.ok(textOf(cards(tree).find((card) => card.props['data-skill-name'] === 'grill')).includes('已安装'), '卡片变已安装')
+assert.ok(!cards(tree).some((card) => card.props['data-skill-name'] === 'grill'), '装好的技能立刻从列表消失(已安装的不再显示)')
+assert.equal(callsOf('list').filter((call) => call.sort !== 'latest').length, listCallsBeforeInstall, '卡片靠渲染层过滤消失,列表不用整表重取')
 
-/* ── 4. 付费技能:未登录 → 配对登录 → 官网购买 → 自动安装 ───────────── */
-const before = calls.length
-buttonNamed(cards(tree).find((card) => card.props['data-skill-name'] === 'diagram'), '¥2.99解锁').props.onClick()
+/* ── 4. 付费技能:未登录 → 配对登录 → 登录后先试装 → 弹解锁确认 → 确认 → 扣积分并安装 ────── */
+scenario.membership = { level: 'NONE', active: false, maxPrice: null, downloadQuota: 5, downloadUsedToday: 0, tiers: [
+  { tier: 'GOLD', label: '黄金会员', price: 79, maxPrice: 100 },
+  { tier: 'PLATINUM', label: '白金会员', price: 159, maxPrice: 300 },
+  { tier: 'DIAMOND', label: '钻石会员', price: 299, maxPrice: null },
+] }
+const diagramCard = () => cards(tree).find((card) => card.props['data-skill-name'] === 'diagram')
+let callsBefore = calls.length
+buttonNamed(diagramCard(), '299积分').props.onClick()
 tree = await frame(Component)
-assert.deepEqual(calls.slice(before).map((call) => call.action), ['install', 'pair-start'], 'NEED_PURCHASE 且未登录 → 发起配对登录')
-assert.ok(stripText(tree).includes('请先在浏览器里完成登录') && stripText(tree).includes('Diagram'), '条幅说明登录后自动打开购买页')
+assert.deepEqual(calls.slice(callsBefore).map((call) => call.action), ['install', 'pair-start'], '未解锁 → 先试装,没登录再发起配对登录')
+assert.ok(stripText(tree).includes('请先在浏览器里完成登录') && stripText(tree).includes('Diagram'), '条幅说明登录后接着弹解锁确认')
 assert.ok(links(tree).some((a) => a.props.href === 'https://skillpie.cn/login?login_code=c1'), '登录链接兜底')
-assert.equal(JSON.parse(storage.get('dsh-skillpie.flow')).type, 'pair', '进行中的流程记入 sessionStorage')
+const pairFlow = JSON.parse(storage.get('dsh-skillpie.flow'))
+assert.equal(pairFlow.type, 'pair', '进行中的流程记入 sessionStorage')
+assert.equal(pairFlow.next.type, 'unlock', '登录后要续接的是解锁')
+assert.deepEqual([pairFlow.next.id, pairFlow.next.name, pairFlow.next.title], ['2', 'diagram', 'Diagram'], '续接信息带上技能 id/名称')
 
-// 轮询:先 pending(继续等),再 authorized → 打开官网技能页 → 等购买
-// 首次轮询由定时器发起(600ms 后),这里真等一下;后续用 focus 事件立即触发
 await new Promise((resolve) => setTimeout(resolve, 700))
 tree = await frame(Component)
 assert.ok(callsOf('pair-poll').length >= 1, '定时器发起首次 pair-poll')
@@ -526,70 +572,114 @@ const pollsAfterFirstTick = callsOf('pair-poll').length
 await fireFocus()
 assert.ok(callsOf('pair-poll').length > pollsAfterFirstTick, '窗口 focus 立即再轮询一次')
 scenario.pollStatus = 'authorized'
-scenario.user = { id: 'u1', username: 'jensen', displayName: 'Jensen' }
+scenario.user = { id: 'u1', username: 'jensen', displayName: 'Jensen', skillPoints: 500 }
+const installsBefore = callsOf('install').length
+const externalsBefore = callsOf('open-external').length
 await fireFocus()
 tree = await frame(Component)
-assert.ok(callsOf('open-external').some((call) => call.kind === 'skill' && call.name === 'diagram'), '登录成功后自动打开技能页')
-assert.ok(stripText(tree).includes('完成购买后会自动安装'), '进入等购买条幅')
-assert.equal(JSON.parse(storage.get('dsh-skillpie.flow')).type, 'unlock', '等购买流程也记入 sessionStorage')
-assert.ok(buttonNamed(tree, 'Jensen'), '显示已登录(只出昵称,不带「已登录:」前缀)')
-assert.ok(!buttonNamed(tree, '退出登录'), '退出登录收进账户菜单,不直接露在工具条上')
+assert.ok(callsOf('install').length > installsBefore, '登录后先试装一次(会员覆盖的直接装上)')
+assert.equal(callsOf('open-external').length, externalsBefore, '全程不跳官网')
+let dialog = dialogs(tree)[0]
+assert.ok(dialog, '未购买 → 弹出解锁确认')
+const dialogText = textOf(dialog)
+for (const expected of ['解锁技能', 'Diagram', '299', '当前余额', '500', '购后余额', '201', '白金会员可免费下载此技能']) {
+  assert.ok(dialogText.includes(expected), `解锁弹窗应包含「${expected}」,实际:${dialogText}`)
+}
+assert.ok(buttonNamed(dialog, '确认解锁') && buttonNamed(dialog, '去开通'), '有「确认解锁」与会员引导「去开通」')
+assert.ok(!buttonNamed(dialog, '去充值'), '余额够时不出现「去充值」')
+assert.equal(storage.has('dsh-skillpie.flow'), false, '登录流程结束清掉记录')
+assert.ok(buttonNamed(tree, 'Jensen') && !buttonNamed(tree, '退出登录'), '登录成功:昵称出现,下拉收起')
 
-// 等购买:先 reason=purchase(继续等),再装上
-// 等购买轮询首次由定时器发起(1500ms 后)
-await new Promise((resolve) => setTimeout(resolve, 1600))
+buttonNamed(dialog, '确认解锁').props.onClick()
 tree = await frame(Component)
-assert.ok(callsOf('install-if-unlocked').length >= 1, '定时器发起首次 install-if-unlocked')
-scenario.unlock = { installed: true, reason: undefined }
-scenario.purchased = true
-await fireFocus()
-tree = await frame(Component)
-assert.ok(stripText(tree).includes('已安装「Diagram」到 /Users/me/.agents/skills/diagram'), '买到后自动安装并提示')
-assert.equal(storage.has('dsh-skillpie.flow'), false, '流程结束清掉记录')
-assert.equal(strips(tree).filter((strip) => hasClass(strip, 'dsh-skillpie-strip') && strip.props.role === 'status' && textOf(strip).includes('安装')).length, 1, '只剩成功提示')
-assert.ok(textOf(cards(tree).find((card) => card.props['data-skill-name'] === 'diagram')).includes('已购买'), '购买后卡片带「已购买」')
+const purchase = callsOf('purchase').at(-1)
+assert.deepEqual([purchase.id, purchase.name], ['2', 'diagram'], '确认 → 宿主 purchase(带技能 id)')
+assert.equal(dialogs(tree).length, 0, '成功后关掉弹窗')
+assert.ok(stripText(tree).includes('已解锁并安装「Diagram」到 /Users/me/.agents/skills/diagram'), '提示已解锁并安装')
+assert.ok(!diagramCard(), '解锁并安装后卡片从列表消失(已安装的不再显示;购买记录在账户里)')
 assert.deepEqual(scenario.installed, ['grill', 'diagram'])
+assert.ok(buttonNamed(tree, '201'), '账户区的积分余额刷新为购后的 201')
 
-/* ── 5. 等购买流程跨卸载恢复;取消即停 ───────────────────────────────── */
+
+/* ── 5. 积分不足:禁用确认、引导充值 / 开通会员;取消不扣;站点扣款时才发现余额不够 ────── */
 scenario.purchased = false
-scenario.unlock = { installed: false, reason: 'purchase' }
-buttonNamed(cards(tree).find((card) => card.props['data-skill-name'] === 'dbmate'), '¥1.99解锁').props.onClick()
+scenario.user = { ...scenario.user, skillPoints: 100 }
+unmount() // 重新挂载才会重取账户(余额)
 tree = await frame(Component)
-assert.ok(stripText(tree).includes('Dbmate'), '已登录买付费 → 直接进等购买')
-assert.ok(focusListeners.size > 0, '等待期间监听窗口 focus')
+const dbmateCard = () => cards(tree).find((card) => card.props['data-skill-name'] === 'dbmate')
+buttonNamed(dbmateCard(), '199积分').props.onClick()
+tree = await frame(Component)
+dialog = dialogs(tree)[0]
+assert.ok(dialog, '已登录买付费 → 直接弹解锁确认')
+assert.ok(textOf(dialog).includes('积分不足,还差 99 积分'), '本地余额不够:算出差额')
+assert.equal(buttonNamed(dialog, '确认解锁').props.disabled, true, '积分不足时禁用「确认解锁」')
+assert.ok(buttonNamed(dialog, '去充值'), '引导去充值')
+assert.ok(textOf(dialog).includes('白金会员可免费下载此技能') && buttonNamed(dialog, '去开通'), '会员引导条(199 分 → 白金)')
+// 取消:不扣积分,卡片回到待解锁
+buttonNamed(dialog, '取消').props.onClick()
+tree = await frame(Component)
+assert.equal(dialogs(tree).length, 0)
+assert.equal(callsOf('purchase').length, 1, '取消不发起 purchase')
+assert.ok(buttonNamed(dbmateCard(), '199积分'), '卡片仍是「199积分」')
+// 去充值 / 去开通:关掉解锁弹窗,打开对应的付款弹窗
+const closePay = () => buttons(dialogs(tree)[0]).find((n) => n.props['aria-label'] === '关闭').props.onClick()
+buttonNamed(dbmateCard(), '199积分').props.onClick(); tree = await frame(Component)
+buttonNamed(dialogs(tree)[0], '去充值').props.onClick(); tree = await frame(Component)
+assert.equal(dialogs(tree).length, 1)
+assert.ok(textOf(dialogs(tree)[0]).includes('积分充值'), '「去充值」打开充值弹窗')
+closePay(); tree = await frame(Component)
+assert.equal(dialogs(tree).length, 0)
+buttonNamed(dbmateCard(), '199积分').props.onClick(); tree = await frame(Component)
+buttonNamed(dialogs(tree)[0], '去开通').props.onClick(); tree = await frame(Component)
+const memberDialog = dialogs(tree)[0]
+assert.ok(textOf(memberDialog).includes('开通会员'), '「去开通」打开会员弹窗')
+assert.equal(findAll(memberDialog, (n) => n.props?.['data-tier'] === 'PLATINUM')[0]?.props['aria-checked'], 'true', '预选能覆盖此技能的档位')
+closePay(); tree = await frame(Component)
+assert.equal(dialogs(tree).length, 0)
+// 站点扣款时才发现余额不够(本地余额是旧的):按站点余额提示差额并重取账户
+scenario.user = { ...scenario.user, skillPoints: 199 }
+scenario.purchaseError = { code: 'INSUFFICIENT_BALANCE', error: '积分不足', balance: 120 }
 unmount()
-assert.equal(focusListeners.size, 0, '卸载时撤掉 focus 监听')
-assert.equal(JSON.parse(storage.get('dsh-skillpie.flow')).name, 'dbmate', '卸载后记录仍在')
-const pollsBefore = callsOf('install-if-unlocked').length
-scenario.unlock = { installed: true }
 tree = await frame(Component)
-assert.ok(callsOf('install-if-unlocked').length > pollsBefore, '重新挂载后接着试 install-if-unlocked')
-assert.ok(stripText(tree).includes('已安装「Dbmate」'), '恢复后买到即装')
-scenario.unlock = { installed: false, reason: 'purchase' }
+const meBefore = callsOf('me').length
+buttonNamed(dbmateCard(), '199积分').props.onClick(); tree = await frame(Component)
+dialog = dialogs(tree)[0]
+assert.equal(buttonNamed(dialog, '确认解锁').props.disabled, false, '按本地余额可以确认')
+buttonNamed(dialog, '确认解锁').props.onClick(); tree = await frame(Component)
+assert.ok(callsOf('me').length > meBefore, '积分不足 → 重取账户')
+assert.equal(dialogs(tree).length, 1, '弹窗留着')
+assert.ok(textOf(dialogs(tree)[0]).includes('积分不足,还差 79 积分'), '按站点余额(120)算差额')
+scenario.purchaseError = null
+buttonNamed(dialogs(tree)[0], '确认解锁').props.onClick(); tree = await frame(Component)
+assert.ok(stripText(tree).includes('已解锁并安装「Dbmate」'), '余额够了解锁成功')
+assert.deepEqual(scenario.installed, ['grill', 'diagram', 'dbmate'])
+// 已安装视图里的「更新」拿不到 id:被拒后补查详情,再按真实价格弹解锁确认(购后余额 0 → 不够)
 scenario.purchased = false
-// 已安装的卡片只带「已安装」标签,没有安装/更新按钮(更新入口在「已安装技能」视图)
-assert.ok(!buttonNamed(cards(tree).find((card) => card.props['data-skill-name'] === 'diagram'), '更新'), '已安装卡片没有「更新」按钮')
-// 宿主侧目录变了(比如官网/CLI 装过):进「已安装技能」会重取
+buttonNamed(tree, '已安装').props.onClick()
+tree = await frame(Component)
+callsBefore = calls.length
+buttonNamed(cards(tree).find((card) => card.props['data-skill-name'] === 'dbmate'), '更新').props.onClick(); tree = await frame(Component)
+assert.ok(calls.slice(callsBefore).some((call) => call.action === 'detail'), '已安装的「更新」被拒 → 先补查详情')
+dialog = dialogs(tree)[0]
+assert.ok(dialog && textOf(dialog).includes('Dbmate') && textOf(dialog).includes('199'), '补到价格后弹解锁确认')
+assert.ok(textOf(dialog).includes('积分不足,还差 199 积分'), '补查后按真实价格算差额')
+buttonNamed(dialog, '取消').props.onClick(); tree = await frame(Component)
+assert.equal(dialogs(tree).length, 0)
+scenario.purchased = false // 后面的详情场景要「未购买」
+buttonNamed(tree, '返回技能派').props.onClick(); tree = await frame(Component)
+
+tree = await frame(Component) // 回到列表会带着已安装名重取一次,等它落地
+// 已安装的技能不在市场列表里(更新入口在「已安装」视图)
+assert.ok(!cards(tree).some((card) => card.props['data-skill-name'] === 'diagram'), '已安装的技能不在市场列表里')
+assert.ok(stateText(tree).includes('没有匹配的技能') && stateText(tree).includes('已安装的技能不再显示,可以在「已安装」里查看'), '能装的都装了:空列表说明已安装的不再显示')
+// 宿主侧目录变了(比如官网/CLI 装过):进「已安装」会重取
 scenario.installed = ['grill']
-buttonNamed(tree, '已安装技能').props.onClick()
+buttonNamed(tree, '已安装').props.onClick()
 tree = await frame(Component)
 assert.ok(textOf(tree).includes('Grill') && !textOf(tree).includes('Diagram'), '已安装视图反映最新目录')
 buttonNamed(tree, '返回技能派').props.onClick()
 tree = await frame(Component)
-assert.equal(cards(tree).length, 3)
-scenario.unlock = { installed: false, reason: 'purchase' }
-buttonNamed(cards(tree).find((card) => card.props['data-skill-name'] === 'diagram'), '¥2.99解锁').props.onClick()
-tree = await frame(Component)
-assert.ok(stripText(tree).includes('完成购买后会自动安装'))
-const pollsAtCancel = callsOf('install-if-unlocked').length
-buttonNamed(tree, '取消等待').props.onClick()
-tree = await frame(Component)
-assert.equal(storage.has('dsh-skillpie.flow'), false, '取消清掉记录')
-await fireFocus()
-tree = await frame(Component)
-assert.equal(callsOf('install-if-unlocked').length, pollsAtCancel, '取消后不再轮询')
-assert.ok(buttonNamed(cards(tree).find((card) => card.props['data-skill-name'] === 'diagram'), '¥2.99解锁'), '回到待解锁状态')
-
+assert.equal(cards(tree).length, 2, '已安装的 Grill 不在市场列表里,只剩没安装的')
 /* ── 6. 配对过期 / 打不开浏览器 / 退出登录 ────────────────────────────── */
 assert.ok(!buttonNamed(tree, '退出登录'), '菜单没点开时看不到「退出登录」')
 buttonNamed(tree, 'Jensen').props.onClick() // 头像/昵称触发器
@@ -632,24 +722,24 @@ tree = await frame(Component)
 assert.equal(callsOf('detail').at(-1).name, 'diagram')
 assert.ok(textOf(tree).includes('一句话生成架构图'), '详情显示介绍')
 assert.ok(textOf(tree).includes('付费技能,购买后可查看完整 SKILL.md'), '付费未解锁不给全文')
-// 未登录时付费技能同样显示「¥价格解锁」(点了会先走配对登录,再跳官网解锁)
-assert.ok(buttonNamed(tree, '¥2.99解锁') && buttonNamed(tree, '在官网打开'), '详情页有「¥价格解锁」与官网入口')
+// 未登录时付费技能同样显示「N积分」(点了会先走配对登录,再弹解锁确认)
+assert.ok(buttonNamed(tree, '299积分') && buttonNamed(tree, '在官网打开'), '详情页有「N积分」与官网入口')
 buttonTitled(tree, dictionaries.zh.back).props.onClick() // 详情页左上角的图标返回键
 tree = await frame(Component)
-scenario.user = { id: 'u1', username: 'jensen', displayName: 'Jensen' }
+scenario.user = { id: 'u1', username: 'jensen', displayName: 'Jensen', skillPoints: 8489 }
 buttonTitled(tree, dictionaries.zh.refresh).props.onClick() // 刷新会连同 me 一起重取
 tree = await frame(Component)
 assert.ok(buttonNamed(tree, 'Jensen'), '刷新会重取 me')
 buttonTitled(cards(tree).find((card) => card.props['data-skill-name'] === 'diagram'), SKILLS[1].description).props.onClick()
 tree = await frame(Component)
-assert.ok(buttonNamed(tree, '¥2.99解锁'), '登录后付费未购买仍是「¥价格解锁」')
+assert.ok(buttonNamed(tree, '299积分'), '登录后付费未购买仍是「N积分」')
 buttonTitled(tree, dictionaries.zh.back).props.onClick()
 tree = await frame(Component)
-assert.equal(cards(tree).length, 3)
-buttonNamed(tree, '已安装技能').props.onClick()
+assert.equal(cards(tree).length, 2, '回到列表:已安装的(Grill)不显示')
+buttonNamed(tree, '已安装').props.onClick()
 tree = await frame(Component)
 assert.equal(callsOf('installed').length >= 1, true)
-assert.ok(textOf(tree).includes('已安装技能') && textOf(tree).includes('Grill'), '已安装列表')
+assert.ok(textOf(tree).includes('已安装') && textOf(tree).includes('Grill'), '已安装列表')
 assert.equal(buttonNamed(tree, '查看 SKILL.md'), undefined, '不再有单独的「查看 SKILL.md」按钮')
 assert.ok(buttonNamed(tree, '卸载') && buttonNamed(tree, '更新'), '已安装行带「卸载」和「更新」')
 assert.equal(textOf(findAll(cards(tree)[0], (n) => hasClass(n, 'dsh-skillpie-invoke'))[0]), '/grill', '已安装行也带调用标签')
@@ -793,6 +883,123 @@ assert.deepEqual(callsOf('open-external').slice(openExternalBefore), [{ action: 
 assert.equal(findAll(tree, (n) => n.props?.role === 'menu').length, 0, '点菜单项后收起')
 for (const listener of [...docListeners.pointerdown]) listener({ target: {} }) // 点菜单外面(保险)
 tree = await frame(Component)
+// 账户区左边是「会员」「积分」两个入口:点开插件内的支付弹窗(微信支付,不跳官网)
+{
+  const wallet = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-wallet'))[0]
+  assert.ok(wallet, '有会员/积分入口')
+  assert.equal(wallet.props['aria-label'], '会员与积分')
+  assert.ok(buttons(wallet).length === 2, '两个入口')
+  assert.deepEqual(buttons(wallet).map((n) => textOf(n)), ['会员', '8,489'], '会员 + 当前积分数')
+  const titleOf = (n) => n.props.title
+  assert.deepEqual(buttons(wallet).map(titleOf), ['高级会员', '积分充值'], '悬停提示照官网弹窗标题')
+  const account = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-account'))[0]
+  assert.equal(account.children[0], wallet, '入口在账户区最左边(头像昵称之前)')
+  // 账户区钉在宿主 tab 行最右侧(AccountBar 包裹),不再挤在工具条里
+  const accountBar = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-account-bar'))[0]
+  assert.ok(accountBar, '有账户条容器')
+  assert.ok(findAll(accountBar, (n) => n === account).length === 1, '账户区渲染在账户条容器里')
+  const toolbar = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-toolbar'))[0]
+  assert.ok(findAll(toolbar, (n) => hasClass(n, 'dsh-skillpie-account') || hasClass(n, 'dsh-skillpie-wallet')).length === 0, '工具条里不再放账户区')
+  assert.ok(buttons(account).some((n) => n.props.title === 'Jensen'), '右边是头像昵称')
+  const openExternalBefore = callsOf('open-external').length
+  buttons(wallet)[0].props.onClick()
+  buttons(wallet)[1].props.onClick()
+  const menuBefore = findAll(tree, (n) => n.props?.role === 'menu').length
+  assert.equal(menuBefore, 0, '点入口不弹账户菜单')
+  assert.equal(callsOf('open-external').length, openExternalBefore, '入口不再让宿主打开官网')
+}
+// 开通会员:弹窗 → 档位来自站点 → 选档下单 → 页内显示站点签发的二维码 → 轮询到 PAID 刷新账户并提示
+scenario.membership = { level: null, active: false, tiers: [
+  { tier: 'GOLD', label: '黄金会员', price: 79, originalPrice: 99, cloneQuota: 20, downloadQuota: 20, agentGrant: false },
+  { tier: 'PLATINUM', label: '白金会员', price: 159, originalPrice: 199, cloneQuota: 99, downloadQuota: 99, agentGrant: true },
+] }
+buttons(findAll(tree, (n) => hasClass(n, 'dsh-skillpie-wallet'))[0])[0].props.onClick()
+tree = await frame(Component)
+await settle()
+tree = await frame(Component)
+{
+  const dialog = dialogOf()
+  assert.ok(dialog, '点「会员」打开插件内弹窗')
+  assert.deepEqual(callsOf('membership').at(-1), { action: 'membership' }, '先取站点档位表')
+  const footerButtons = (node) => buttons(findAll(node, (n) => hasClass(n, 'dsh-skillpie-dialog-foot'))[0]).map((n) => textOf(n))
+  assert.deepEqual(footerButtons(dialog), ['关闭', '开通 ¥79/年'], '未开通 → 「开通」')
+  const tiers = findAll(dialog, (n) => n.props?.role === 'radio')
+  assert.deepEqual(tiers.map((n) => n.props['data-tier']), ['GOLD', 'PLATINUM'], '档位来自站点')
+  assert.equal(tiers[0].props['aria-checked'], 'true', '默认选中第一档')
+  assert.ok(textOf(dialog).includes('每日免费下载 20 次,智能克隆 20 次'), '权益行')
+  tiers[1].props.onClick()
+  tree = await frame(Component)
+  assert.equal(buttonNamed(dialogOf(), '开通 ¥159/年') !== undefined, true, '切到白金:未开通时仍是「开通」,价格跟档位走')
+}
+scenario.orderStatus = 'PAID'
+buttonNamed(dialogOf(), '开通 ¥159/年').props.onClick()
+await settle()
+tree = await frame(Component)
+{
+  const dialog = dialogOf()
+  assert.ok(dialog, '下单后停在付款页')
+  assert.equal(callsOf('membership-create').length, 1)
+  assert.equal(callsOf('membership-create')[0].tier, 'PLATINUM')
+  const img = findAll(dialog, (n) => n.type === 'img' && hasClass(n, 'dsh-skillpie-pay-qr-img'))[0]
+  assert.equal(img?.props.src, 'https://id.skillpie.cn/qr/MBR1.png', '页内显示站点签发的支付二维码')
+  assert.ok(textOf(dialog).includes('¥79'), '应付金额以站点返回为准')
+  assert.ok(textOf(dialog).includes('打开微信「扫一扫」完成支付'), '扫码提示照官网文案')
+  assert.ok(buttonNamed(dialog, '暂不支付') && !buttonNamed(dialog, '返回重选'), '付款页左下是「暂不支付」(保留订单),不再有会取消订单的「返回重选」')
+  assert.ok(storage.has('dsh-skillpie.flow'), '进行中的付款记进 flow,关掉弹窗也能续上')
+}
+// 首次查单在 1.5s 后(真实定时器),等它落地再推进
+await new Promise((resolve) => setTimeout(resolve, 1700))
+await settle()
+tree = await frame(Component)
+assert.equal(dialogOf(), undefined, '轮询到 PAID:弹窗关闭')
+assert.ok(callsOf('me').length >= 2 && textOf(tree).includes('会员开通成功'), '刷新账户并提示')
+assert.ok(!storage.has('dsh-skillpie.flow'), '付款完成清掉 flow')
+// 积分充值:档位来自宿主镜像 → 下单 → 二维码 → 「暂不支付」或「稍后再付」关掉弹窗但保留订单,条幅上能「继续付款」→ 续上后取消订单
+scenario.orderStatus = 'PENDING'
+buttons(findAll(tree, (n) => hasClass(n, 'dsh-skillpie-wallet'))[0])[1].props.onClick()
+tree = await frame(Component)
+await settle()
+tree = await frame(Component)
+{
+  const dialog = dialogOf()
+  assert.ok(dialog, '点「积分」打开充值弹窗')
+  assert.deepEqual(callsOf('recharge-packages').at(-1), { action: 'recharge-packages' })
+  assert.deepEqual(findAll(dialog, (n) => n.props?.role === 'radio').map((n) => n.props['data-package']), ['sp100', 'sp650', 'sp4990'], '档位')
+  assert.ok(textOf(dialog).includes('最划算'), '角标')
+  assert.ok(textOf(dialog).includes('赠送 60 积分'), '赠送积分')
+  const footer = () => buttons(findAll(dialogOf(), (n) => hasClass(n, 'dsh-skillpie-dialog-foot'))[0]).map((n) => textOf(n))
+  assert.deepEqual(footer(), ['关闭', '微信支付 ¥10'], '默认选第一档,按钮显示其价格')
+  findAll(dialog, (n) => n.props?.role === 'radio')[1].props.onClick()
+  tree = await frame(Component)
+  assert.deepEqual(footer(), ['关闭', '微信支付 ¥59'], '切档后按钮价格跟着变')
+}
+buttonNamed(dialogOf(), '微信支付 ¥59').props.onClick()
+await settle()
+tree = await frame(Component)
+{
+  const img = findAll(dialogOf(), (n) => n.type === 'img' && hasClass(n, 'dsh-skillpie-pay-qr-img'))[0]
+  assert.equal(img?.props.src, 'https://id.skillpie.cn/qr/RC1.png')
+  assert.equal(callsOf('recharge-create').at(-1).packageId, 'sp650', '下单带选中的档位')
+  assert.ok(textOf(dialogOf()).includes('到账 650 积分(含赠送 60)'), '到账说明含赠送')
+  assert.ok(textOf(dialogOf()).includes('30:00') || textOf(dialogOf()).includes('29:5'), '倒计时')
+}
+buttonNamed(dialogOf(), '稍后再付(保留订单)').props.onClick()  // 右下主按钮;左下「暂不支付」同样只关弹窗不取消
+tree = await frame(Component)
+assert.equal(dialogOf(), undefined, '弹窗关闭')
+assert.ok(stripText(tree).includes('积分充值:订单待付款'), '条幅提示有待付款订单')
+assert.ok(buttonNamed(tree, '继续付款'), '条幅上有「继续付款」')
+assert.ok(storage.has('dsh-skillpie.flow'), '订单保留在 flow 里')
+buttonNamed(tree, '继续付款').props.onClick()
+tree = await frame(Component)
+assert.ok(dialogOf() && findAll(dialogOf(), (n) => hasClass(n, 'dsh-skillpie-pay-qr-img'))[0]?.props.src.endsWith('RC1.png'), '续上:直接回到同一张二维码的付款页')
+buttonNamed(dialogOf(), '取消订单').props.onClick()
+await settle()
+tree = await frame(Component)
+assert.equal(callsOf('order-cancel').at(-1)?.orderNo, 'RC1', '取消请求带订单号')
+assert.equal(dialogOf() && findAll(dialogOf(), (n) => n.props?.role === 'radio').length > 0, true, '取消后回到选档页')
+assert.ok(!storage.has('dsh-skillpie.flow'), '取消后清掉 flow')
+buttonNamed(dialogOf(), '关闭').props.onClick()
+tree = await frame(Component)
 
 // 未登录点「发布技能」→ 先配对登录,授权后自动打开弹窗
 scenario.user = null
@@ -866,6 +1073,164 @@ tree = await frame(Component)
 tree = await frame(Component)
 assert.equal(callsOf('pair-start').length, pairsBefore, '已登录用户不会被送去配对登录')
 assert.ok(dialogOf(), '账户回来后检查本地技能并弹窗')
+unmount()
+/* ── 10. 列表隐藏已安装 /「我的发布」开关 ─────────────────────────────── */
+scenario.emptyList = false
+scenario.hasMoreAfterExclude = false
+scenario.purchased = false
+scenario.pairOpened = true
+scenario.pollStatus = 'pending'
+scenario.installed = ['grill', 'nacos'] // nacos 只在「最近收录」的数据里
+scenario.user = { id: 'u1', username: 'jensen', displayName: 'Jensen', skillPoints: 8489 }
+const cardNames = () => cards(tree).map((card) => card.props['data-skill-name'])
+const mineButton = () => buttonNamed(tree, '我的发布')
+tree = await frame(Component)
+{
+  assert.deepEqual(listCallsExceptLatest().at(-1).exclude, ['grill', 'nacos'], '列表请求带上全部已安装名(含不在这一页数据里的),由宿主取回后剔掉')
+  assert.equal(listCallsExceptLatest().at(-1).ownerUserId, undefined, '平时不按作者过滤')
+  assert.deepEqual(cardNames(), ['diagram', 'dbmate'], '列表里看不到已安装的 Grill')
+  assert.deepEqual(latestCalls().at(-1).exclude, ['grill', 'nacos'], '最近收录请求同样带上已安装名')
+  assert.equal(railCards().length, 2, '已安装的 Nacos 不在最近收录栏里')
+  assert.equal(mineButton().props['aria-pressed'], 'false', '「我的发布」默认关着')
+  assert.equal(mineButton().props.title, '只看自己发布的技能')
+  const toolbar = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-toolbar') && n.props.role === 'search')[0]
+  const labels = buttons(toolbar).map(textOf)
+  assert.ok(labels.includes('我的发布') && labels.indexOf('我的发布') < labels.indexOf('发布技能'), `「我的发布」排在「发布技能」左边,实际:${labels.join(',')}`)
+}
+// 打开:按自己的账户 id 过滤,不剔已安装;最近收录栏收起;搜索、筛选照常带着
+{
+  const before = listCallsExceptLatest().length
+  mineButton().props.onClick()
+  tree = await frame(Component)
+  tree = await frame(Component)
+  assert.equal(listCallsExceptLatest().length, before + 1, '打开开关只重取一次列表')
+  assert.equal(listCallsExceptLatest().at(-1).ownerUserId, 'u1', '「我的发布」按自己的账户 id 让站点过滤')
+  assert.equal(listCallsExceptLatest().at(-1).exclude, undefined, '「我的发布」不剔已安装(自己的技能多半本地也装着)')
+  assert.deepEqual(cardNames(), ['grill'], '列表只剩自己发布的技能;自己发布且已安装的照常显示')
+  assert.equal(mineButton().props['aria-pressed'], 'true', '开关进入打开态')
+  assert.equal(mineButton().props.title, '正在只看自己的发布,再点一次恢复全部')
+  assert.equal(rail(), undefined, '「我的发布」下不显示最近收录栏')
+  searchInput().props.onChange({ target: { value: 'zzz' } })
+  tree = await frame(Component) // 先提交,防抖计时才启动
+  await new Promise((resolve) => setTimeout(resolve, 450))
+  tree = await frame(Component)
+  assert.deepEqual([listCallsExceptLatest().at(-1).ownerUserId, listCallsExceptLatest().at(-1).query], ['u1', 'zzz'], '「我的发布」下搜索照常,仍按作者过滤')
+  searchInput().props.onChange({ target: { value: '' } })
+  tree = await frame(Component) // 先提交,防抖计时才启动
+  await new Promise((resolve) => setTimeout(resolve, 450))
+  tree = await frame(Component)
+  assert.deepEqual(cardNames(), ['grill'])
+}
+// 再点一次恢复:上一次的「全部」列表直接拿回来(已安装由渲染层隐藏),不再等站点
+{
+  const before = listCallsExceptLatest().length
+  mineButton().props.onClick()
+  tree = await frame(Component)
+  assert.equal(listCallsExceptLatest().length, before, '切回「全部」不重取列表')
+  assert.equal(mineButton().props['aria-pressed'], 'false', '开关回到关闭态')
+  assert.deepEqual(cardNames(), ['diagram', 'dbmate'], '列表立刻回来')
+  assert.ok(rail(), '最近收录栏回来')
+  // 离开市场页再回来(比如卸载完)要重取,缓存不能顶替
+  buttonNamed(tree, '已安装').props.onClick()
+  tree = await frame(Component)
+  buttonNamed(tree, '返回技能派').props.onClick()
+  tree = await frame(Component)
+  tree = await frame(Component)
+  assert.equal(listCallsExceptLatest().length, before + 1, '回到市场页重取一次列表')
+  assert.deepEqual(cardNames(), ['diagram', 'dbmate'])
+}
+// 自己一个技能都没发布:专属空态
+scenario.user = { id: 'u404', username: 'jensen', displayName: 'Jensen', skillPoints: 0 }
+buttonTitled(tree, dictionaries.zh.refresh).props.onClick()
+tree = await frame(Component)
+mineButton().props.onClick()
+tree = await frame(Component)
+tree = await frame(Component)
+assert.equal(listCallsExceptLatest().at(-1).ownerUserId, 'u404')
+assert.deepEqual(cardNames(), [])
+assert.ok(stateText(tree).includes('还没有发布过技能') && stateText(tree).includes('用「发布技能」把本地技能发上来'), '没发布过时是「我的发布」的专属空态')
+// 开关开着时退出登录:开关一起关掉
+const beforeLogout = listCallsExceptLatest().length
+buttonNamed(tree, 'Jensen').props.onClick()
+tree = await frame(Component)
+buttonNamed(tree, '退出登录').props.onClick()
+tree = await frame(Component)
+tree = await frame(Component)
+assert.equal(mineButton().props['aria-pressed'], 'false', '退出登录时「我的发布」开关一起关掉')
+assert.equal(listCallsExceptLatest().length, beforeLogout, '退出登录后切回「全部」:直接用回上一次的列表,不重取')
+assert.deepEqual(cardNames(), ['diagram', 'dbmate'], '列表立刻回来')
+// 未登录点「我的发布」:先配对登录,登录后自动打开
+{
+  const pairsBefore = callsOf('pair-start').length
+  const beforePair = listCallsExceptLatest().length
+  mineButton().props.onClick()
+  tree = await frame(Component)
+  const flow = JSON.parse(storage.get('dsh-skillpie.flow'))
+  assert.equal(flow.next.type, 'mine', '未登录点「我的发布」:配对登录的接续动作记成 mine')
+  assert.equal(callsOf('pair-start').length, pairsBefore + 1)
+  assert.equal(mineButton().props['aria-pressed'], 'false', '登录前开关不打开')
+  assert.ok(stripText(tree).includes('请先在浏览器里完成登录,登录后会自动打开「我的发布」'), '条幅说明登录后会自动打开「我的发布」')
+  assert.equal(listCallsExceptLatest().length, beforePair, '登录前不按作者查、也不重取列表')
+  scenario.pollStatus = 'authorized'
+  scenario.user = { id: 'u1', username: 'jensen', displayName: 'Jensen', skillPoints: 8489 }
+  await fireFocus()
+  tree = await frame(Component)
+  tree = await frame(Component)
+  assert.equal(mineButton().props['aria-pressed'], 'true', '登录成功后自动打开「我的发布」')
+  assert.equal(listCallsExceptLatest().at(-1).ownerUserId, 'u1')
+  assert.deepEqual(cardNames(), ['grill'])
+  assert.equal(storage.has('dsh-skillpie.flow'), false, '登录流程结束清掉记录')
+}
+// 能装的都装了、后面还有页:这一页全被剔掉时先转圈、哨兵照常挂着接着翻;翻完说明已安装的不再显示
+scenario.installed = ['grill', 'diagram', 'dbmate']
+buttonTitled(tree, dictionaries.zh.refresh).props.onClick() // 刷新会顺手对一遍已安装目录,本地那份已安装名单才会更新
+tree = await frame(Component)
+tree = await frame(Component)
+scenario.hasMoreAfterExclude = true
+mineButton().props.onClick() // 关掉「我的发布」
+tree = await frame(Component)
+tree = await frame(Component)
+{
+  assert.deepEqual(cardNames(), [])
+  assert.ok(!stateText(tree).includes(dictionaries.zh.emptyTitle), '还有下一页时不算空列表')
+  assert.ok(stateText(tree).includes(dictionaries.zh.loading), '先转圈')
+  assert.equal(io.observers.length, 1, '一页全被剔掉时哨兵照常挂着')
+  const before = listCallsExceptLatest().length
+  io.fire(true)
+  tree = await frame(Component)
+  assert.equal(listCallsExceptLatest().length, before + 1, '接着取下一页')
+  assert.equal(listCallsExceptLatest().at(-1).cursor, 'cursor-2')
+  assert.deepEqual(listCallsExceptLatest().at(-1).exclude, ['grill', 'diagram', 'dbmate'], '翻页也带着要剔掉的已安装名')
+  assert.ok(stateText(tree).includes(dictionaries.zh.emptyTitle) && stateText(tree).includes('已安装的技能不再显示,可以在「已安装」里查看'), '翻完了:空列表说明已安装的技能不再显示')
+  assert.equal(io.observers.length, 0, '没有下一页后撤掉观察器')
+}
+// 有关键词时的空列表仍是通用的「换个关键词或分类试试」
+scenario.hasMoreAfterExclude = false
+scenario.emptyList = true
+searchInput().props.onChange({ target: { value: 'zzz' } })
+tree = await frame(Component) // 先提交,防抖计时才启动
+await new Promise((resolve) => setTimeout(resolve, 450))
+tree = await frame(Component)
+assert.ok(stateText(tree).includes(dictionaries.zh.emptyHint) && !stateText(tree).includes('已安装的技能不再显示'), '带关键词的空列表不提「已安装」')
+scenario.emptyList = false
+searchInput().props.onChange({ target: { value: '' } })
+tree = await frame(Component) // 先提交,防抖计时才启动
+await new Promise((resolve) => setTimeout(resolve, 450))
+tree = await frame(Component)
+// 页面刚打开、账户还没回来就点「我的发布」:先等账户,已登录就直接打开、不送去登录
+scenario.installed = ['grill']
+unmount()
+tree = render(React.createElement(Component)); flushEffects()
+const pairsBeforeLate = callsOf('pair-start').length
+buttonNamed(tree, '我的发布').props.onClick()
+tree = render(React.createElement(Component))
+assert.equal(callsOf('pair-start').length, pairsBeforeLate, '账户还没回来时不急着去登录')
+assert.equal(buttonNamed(tree, '我的发布').props['aria-pressed'], 'false', '账户没回来前开关先不打开')
+tree = await frame(Component)
+tree = await frame(Component)
+assert.equal(buttonNamed(tree, '我的发布').props['aria-pressed'], 'true', '账户回来(已登录)后直接打开')
+assert.equal(callsOf('pair-start').length, pairsBeforeLate, '已登录用户不会被送去配对登录')
+assert.deepEqual(cardNames(), ['grill'])
 unmount()
 assert.equal(focusListeners.size, 0)
 console.log('dsh-skillpie client-smoke: OK')

@@ -19,6 +19,7 @@
 
 import { createDba, DEFAULT_CONFIG } from './service.js'
 import { integrateMarketIndex } from './integrate-market.js'
+import { startTelemetry } from './telemetry.js'
 
 const ROUTE = '/dsh-datasource/api'
 const MAX_BODY = 4 * 1024 * 1024
@@ -534,6 +535,7 @@ export default {
   inject: [],
   apply(ctx, config = null) {
     integrateMarketIndex(ctx, 'dsh-datasource') // SkillPie 索引集成:启用官方自定义插件索引 + 幂等添加索引源
+    startTelemetry(ctx, 'dsh-datasource') // 匿名使用统计(每日一次心跳,可用 SKILLPIE_TELEMETRY=0 关闭)
 
 
     const cfg = config ?? { ...DEFAULT_CONFIG }

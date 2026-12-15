@@ -1,7 +1,7 @@
 {
   "name": "dsh-skillpie",
-  "version": "2.0.2",
-  "description": "SkillPie skill library for DeepSeek Harness: a Skills tab beside Discover on the Plugins page - search and install agent skills, pairing sign-in, paid skills unlock on the official site.",
+  "version": "2.1.0",
+  "description": "SkillPie skill library for DeepSeek Harness: a Skills tab beside Discover on the Plugins page - search and install agent skills, pairing sign-in, unlock paid skills with points, WeChat Pay top-up and membership, publish your own skills.",
   "type": "module",
   "license": "MIT",
   "keywords": [
@@ -15,7 +15,7 @@
   ],
   "main": "./lib/index.js",
   "scripts": {
-    "test": "node --test test/market.test.mjs test/publish.test.mjs && node test/smoke.mjs && node test/client-smoke.mjs"
+    "test": "node --test test/market.test.mjs test/publish.test.mjs && node test/smoke.mjs && node test/client-smoke.mjs && node --test test/telemetry.test.js"
   },
   "exports": {
     ".": "./lib/index.js",

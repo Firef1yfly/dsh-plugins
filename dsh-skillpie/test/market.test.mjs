@@ -194,6 +194,51 @@ test('list: 字段映射、参数透传、免费/付费筛选、翻页', async (
   ])
 })
 
+test('list: 「我的发布」把作者交给站点(ownerUserId);exclude 取回后剔掉已安装、不足一页接着翻,不发给站点', async () => {
+  const row = (id, name, isFree = true) => ({ ...SKILL_ROW, id, name, normalizedName: name.toLowerCase(), isFree, price: isFree ? 0 : 299, isFeatured: false })
+  const { fetchImpl, calls } = fakeUpstream({
+    'GET /api/skills': (call) => (call.search.get('cursor') === 'p2'
+      ? jsonResponse(200, { skills: [row('4', 'Nacos'), row('5', 'Redis')], totalCount: 100, hasNextPage: false, nextCursor: null })
+      : jsonResponse(200, { skills: [row('1', 'Grill'), row('2', 'Diagram', false), row('3', 'Dbmate')], totalCount: 100, hasNextPage: true, nextCursor: 'p2' })),
+  })
+  const market = createMarket({ fetchImpl, skillRoot: join(tmpdir(), 'dsh-skillpie-test-none'), baseUrl: 'https://skillpie.cn/' })
+  const names = (result) => result.skills.map((skill) => skill.normalizedName)
+
+  // 平时(不剔、不筛免费):只取一页;不足一页也把 nextCursor 原样交出去,由客户端接着翻
+  let result = await market.list({ limit: 5 })
+  assert.equal(calls.length, 1)
+  assert.deepEqual(names(result), ['grill', 'diagram', 'dbmate'])
+  assert.equal(result.nextCursor, 'p2')
+  assert.equal(result.totalCount, 100)
+
+  // 「我的发布」:只把这个作者交给站点过滤
+  calls.length = 0
+  result = await market.list({ ownerUserId: ' u1 ', limit: 5 })
+  assert.equal(calls[0].search.get('ownerUserId'), 'u1')
+  assert.equal(calls[0].search.get('exclude'), null, '剔掉已安装是本地做的,不发给站点')
+  assert.deepEqual(names(result), ['grill', 'diagram', 'dbmate'], '「我的发布」不剔已安装')
+  calls.length = 0
+  await market.list({ ownerUserId: '   ', limit: 5 })
+  assert.equal(calls[0].search.has('ownerUserId'), false, '空的作者 id 不带参数')
+
+  // 剔掉已安装:这一页剩得不足一页就接着翻,直到凑满或翻完
+  calls.length = 0
+  result = await market.list({ exclude: ['grill', 'grill', '', 42, null, 'not-installed'], limit: 5 })
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].search.get('cursor'), null)
+  assert.equal(calls[1].search.get('cursor'), 'p2')
+  assert.deepEqual(names(result), ['diagram', 'dbmate', 'nacos', 'redis'])
+  assert.equal(result.nextCursor, null, '翻完了')
+  calls.length = 0
+  result = await market.list({ exclude: ['grill'], limit: 2 })
+  assert.equal(calls.length, 1, '凑满一页就停')
+  assert.deepEqual(names(result), ['diagram', 'dbmate'])
+  assert.equal(result.nextCursor, 'p2', '游标留给下一次')
+  calls.length = 0
+  result = await market.list({ exclude: ['dbmate'], filter: 'free', limit: 5 })
+  assert.equal(calls.length, 2)
+  assert.deepEqual(names(result), ['grill', 'nacos', 'redis'], '免费筛选与剔除一起算')
+})
 test('detail: 付费未安装不下发正文,免费或已安装给全文', async () => {
   const paidRow = { ...SKILL_ROW, isFree: false, price: 299, skillMd: '# 付费全文', usageInstructions: '用法', version: { versionNo: 3, description: 'v3', author: 'a', packageSize: 2048, createdAt: '2026-12-01T00:00:00.000Z' } }
   const freeRow = { ...SKILL_ROW, skillMd: '# Grill', usageInstructions: '用法2' }
@@ -267,6 +312,170 @@ test('resolveDownload: 401/403/配额翻译成稳定错误码,相对地址补全
   await assert.rejects(market.resolveDownload('anon'), (error) => error.code === 'UNAUTHORIZED')
   await assert.rejects(market.resolveDownload('capped'), (error) => error.code === 'DOWNLOAD_LIMITED')
   await assert.rejects(market.resolveDownload('broken'), (error) => error.code === 'UPSTREAM')
+})
+
+test('purchase: 积分解锁后直装;积分不足带余额;已购买不重复扣;未登录/令牌失效/规则错误各归其位', async () => {
+  const token = makeToken(Date.now() + 86400_000)
+  let purchased = false
+  let balance = 8489
+  let rejectAs = null // 'anonymous' | 'unknown'
+  const zip = makeZip([{ name: 'SKILL.md', data: '---\nname: Paid\n---\n# Paid\n' }])
+  const { fetchImpl, calls } = fakeUpstream({
+    'GET /api/user/me/purchases': () => jsonResponse(200, { purchases: purchased ? [{ skillId: 'cmt1paid', skillName: 'Paid', skillNormalizedName: 'paid', price: 299, purchasedAt: 'x' }] : [], hasNextPage: false }),
+    'POST /api/skills/cmt1paid/purchase': (call) => {
+      if (rejectAs === 'anonymous') return jsonResponse(400, { error: 'Authentication required.' })
+      if (rejectAs === 'unknown') return jsonResponse(500, { error: '购买失败: boom' })
+      if (balance < 299) return jsonResponse(402, { error: `Insufficient skill points. Required: 299, Current: ${balance} (Cash: ${balance}, Bonus: 0)` })
+      purchased = true
+      balance -= 299
+      return jsonResponse(200, { success: true, message: '购买成功' })
+    },
+    'GET /api/user/me': () => jsonResponse(200, { user: { id: 'u1', skillPoints: balance } }),
+    'GET /api/skills/by-normalized-name/paid/download-url': () => purchased
+      ? jsonResponse(200, { downloadUrl: '/api/uploads/skills/paid.zip', downloadLimited: false })
+      : jsonResponse(403, { message: '请先购买此技能后再下载' }),
+    'GET /api/uploads/skills/paid.zip': () => jsonResponse(200, zip, { 'content-length': String(zip.byteLength) }),
+  })
+  const root = await mkdtemp(join(tmpdir(), 'dsh-skillpie-purchase-'))
+  try {
+    // 未登录
+    const anonymous = createMarket({ fetchImpl, skillRoot: root, getToken: async () => null })
+    await assert.rejects(anonymous.purchase('cmt1paid', 'paid'), (error) => error.code === 'UNAUTHORIZED')
+    // 非法 id / 非法名:不碰网络
+    const before = calls.length
+    const market = createMarket({ fetchImpl, skillRoot: root, baseUrl: 'https://skillpie.cn', getToken: async () => token })
+    await assert.rejects(market.purchase('1/purchase?x=1', 'paid'), (error) => error.code === 'BAD_REQUEST')
+    await assert.rejects(market.purchase('cmt1paid', '../paid'), (error) => error.code === 'BAD_REQUEST')
+    assert.equal(calls.length, before, '参数不合法时不出网')
+
+    // 积分不足:402 → INSUFFICIENT_BALANCE,余额从站点文案里解出来
+    balance = 120
+    await assert.rejects(market.purchase('cmt1paid', 'paid'), (error) => error.code === 'INSUFFICIENT_BALANCE' && error.status === 402 && error.balance === 120)
+    assert.equal(existsSync(join(root, 'paid')), false, '没买成就不落盘')
+
+    // 余额够:purchase → 下载 → 装上,带回新余额
+    balance = 8489
+    const result = await market.purchase('cmt1paid', 'paid')
+    assert.equal(result.purchased, true)
+    assert.equal(result.balance, 8190)
+    assert.equal(result.result.status, 'installed')
+    assert.equal(existsSync(join(root, 'paid', 'SKILL.md')), true)
+    const purchaseCall = calls.find((call) => call.method === 'POST' && call.path === '/api/skills/cmt1paid/purchase')
+    assert.equal(purchaseCall.headers.authorization, `Bearer ${token}`)
+    assert.equal(purchaseCall.body, null, 'purchase 不带请求体')
+
+    // 站点那边已买过(购买记录里有)而本地没装:不再 purchase,直接装
+    const count = calls.filter((call) => call.method === 'POST').length
+    await rm(join(root, 'paid'), { recursive: true, force: true })
+    const again = await market.purchase('cmt1paid', 'paid')
+    assert.equal(again.purchased, false)
+    assert.equal(calls.filter((call) => call.method === 'POST').length, count, '已购买不再调 purchase')
+    assert.equal(again.result.status, 'installed')
+
+    // 站点回「已购买」但本地购买记录还没同步到:也直接装
+    const { fetchImpl: fetch2, calls: calls2 } = fakeUpstream({
+      'GET /api/user/me/purchases': jsonResponse(200, { purchases: [], hasNextPage: false }),
+      'POST /api/skills/cmt1paid/purchase': jsonResponse(400, { error: 'You have already purchased this skill.' }),
+      'GET /api/skills/by-normalized-name/paid/download-url': jsonResponse(200, { downloadUrl: '/api/uploads/skills/paid.zip', downloadLimited: false }),
+      'GET /api/uploads/skills/paid.zip': () => jsonResponse(200, zip, { 'content-length': String(zip.byteLength) }),
+    })
+    await rm(join(root, 'paid'), { recursive: true, force: true })
+    const stale = createMarket({ fetchImpl: fetch2, skillRoot: root, getToken: async () => token })
+    assert.equal((await stale.purchase('cmt1paid', 'paid')).purchased, false, '站点说已购买 → 不报错,直接装')
+    assert.ok(calls2.some((call) => call.path === '/api/uploads/skills/paid.zip'))
+
+    // 令牌失效(站点对未登录也回 400)/ 其它上游失败:原样暴露
+    purchased = false
+    await rm(join(root, 'paid'), { recursive: true, force: true })
+    rejectAs = 'anonymous'
+    await assert.rejects(market.purchase('cmt1paid', 'paid'), (error) => error.code === 'UNAUTHORIZED')
+    rejectAs = 'unknown'
+    await assert.rejects(market.purchase('cmt1paid', 'paid'), (error) => error.code === 'UPSTREAM' && /boom/.test(error.message))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('充值 / 会员 / 订单:下单、轮询状态、取消;未登录、无效档位、站点规则错误各归其位', async () => {
+  const token = makeToken(Date.now() + 86400_000)
+  const QR = 'https://id.skillpie.cn/api/v1/payments/orders/RC1234567890123/qrcode.png'
+  const { fetchImpl, calls } = fakeUpstream({
+    'POST /api/recharge': (call) => {
+      const id = call.body?.packageId
+      const pkg = { sp100: [10, 100, 0], sp4990: [399, 4990, 1000] }[id]
+      if (!pkg) return jsonResponse(400, { error: 'Unknown recharge package' })
+      return jsonResponse(200, { success: true, data: { orderNo: 'RC1234567890123', amount: pkg[0], points: pkg[1], payMode: 'qrcode', payUrl: `/api/payments/pay?orderNo=RC1234567890123`, payQrcodeUrl: QR, expiresAt: '2026-12-15T12:00:00.000Z' } })
+    },
+    'POST /api/membership': (call) => {
+      const tier = call.body?.tier
+      if (tier === 'DIAMOND') return jsonResponse(400, { error: '有效期内不支持降级,请等待当前会员到期后再购买', code: 'DOWNGRADE_NOT_ALLOWED' })
+      return jsonResponse(200, { success: true, data: { orderNo: 'MBR17000000000001234', amount: tier === 'PLATINUM' ? 80 : 79, tier, payMode: 'qrcode', payUrl: `/api/payments/pay?orderNo=MBR17000000000001234`, payQrcodeUrl: 'https://id.skillpie.cn/api/v1/payments/orders/MBR17000000000001234/qrcode.png', expiresAt: '2026-12-15T12:00:00.000Z' } })
+    },
+    'GET /api/membership': jsonResponse(200, { success: true, data: { level: 'GOLD', label: '黄金会员', active: true, expiresAt: '2027-01-01T00:00:00.000Z', poolPoints: 0, maxPrice: 100, downloadQuota: 20, downloadUsedToday: 3, tiers: [] } }),
+    'GET /api/orders/RC1234567890123/status': jsonResponse(200, { orderNo: 'RC1234567890123', status: 'PENDING' }),
+    'GET /api/orders/MBR17000000000001234/status': jsonResponse(200, { orderNo: 'MBR17000000000001234', status: 'PAID', paidAt: '2026-12-15T11:30:00.000Z', tradeNo: '4200001' }),
+    'POST /api/orders/RC1234567890123/cancel': jsonResponse(200, { success: true, message: 'Order cancelled' }),
+    'POST /api/orders/MBR17000000000001234/cancel': jsonResponse(400, { error: 'Order cannot be cancelled' }),
+  })
+  const market = createMarket({ fetchImpl, baseUrl: 'https://skillpie.cn', getToken: async () => token })
+  const anonymous = createMarket({ fetchImpl, baseUrl: 'https://skillpie.cn', getToken: async () => null })
+
+  // 档位表是站点套餐的镜像
+  assert.equal(market.rechargePackages().length, 6)
+  assert.equal(market.rechargePackages().at(-1).badge, '最划算')
+
+  // 未登录:四个动作都不出网
+  const before = calls.length
+  for (const run of [() => anonymous.createRechargeOrder('sp100'), () => anonymous.createMembershipOrder('GOLD'), () => anonymous.membership(), () => anonymous.orderStatus('RC1234567890123')]) {
+    await assert.rejects(run(), (error) => error.code === 'UNAUTHORIZED')
+  }
+  assert.equal(await anonymous.cancelOrder('RC1234567890123'), false)
+  assert.equal(calls.length, before, '未登录时不出网')
+
+  // 无效入参:不出网
+  await assert.rejects(market.createRechargeOrder('sp999'), (error) => error.code === 'BAD_REQUEST')
+  await assert.rejects(market.createMembershipOrder('VIP'), (error) => error.code === 'BAD_REQUEST')
+  await assert.rejects(market.orderStatus('RC1/status'), (error) => error.code === 'BAD_REQUEST')
+  assert.equal(calls.length, before, '无效入参不出网')
+
+  // 充值下单:只传 packageId,金额/积分按站点返回,相对地址补成绝对
+  const recharge = await market.createRechargeOrder('sp100')
+  assert.equal(recharge.orderNo, 'RC1234567890123')
+  assert.equal(recharge.amount, 10)
+  assert.equal(recharge.points, 100)
+  assert.equal(recharge.payMode, 'qrcode')
+  assert.equal(recharge.payQrcodeUrl, QR)
+  assert.equal(recharge.payUrl, 'https://skillpie.cn/api/payments/pay?orderNo=RC1234567890123')
+  assert.equal(recharge.expiresAt, '2026-12-15T12:00:00.000Z')
+  const rechargeCall = calls.find((call) => call.path === '/api/recharge')
+  assert.deepEqual(rechargeCall.body, { packageId: 'sp100' }, '下单只传 packageId')
+  assert.equal(rechargeCall.headers.authorization, `Bearer ${token}`)
+
+  // 会员下单:同档全价;升级按站点返回的补差价
+  const gold = await market.createMembershipOrder('gold')
+  assert.equal(gold.tier, 'GOLD')
+  assert.equal(gold.tierLabel, '黄金会员')
+  assert.equal(gold.amount, 79)
+  assert.equal(gold.originalPrice, 99)
+  assert.equal(calls.find((call) => call.path === '/api/membership' && call.method === 'POST').body.tier, 'GOLD', '档位名规整成大写')
+  const upgrade = await market.createMembershipOrder('PLATINUM')
+  assert.equal(upgrade.amount, 80, '升级金额以站点返回为准')
+
+  // 站点规则错误:降级 → DOWNGRADE_NOT_ALLOWED(面板据此禁用低档按钮)
+  await assert.rejects(market.createMembershipOrder('DIAMOND'), (error) => error.code === 'DOWNGRADE_NOT_ALLOWED')
+
+  // 会员状态 / 订单状态 / 取消
+  const status = await market.membership()
+  assert.equal(status.level, 'GOLD')
+  assert.equal(status.active, true)
+  assert.equal(status.downloadUsedToday, 3)
+  assert.deepEqual(await market.orderStatus('rc1234567890123'.toUpperCase()), { orderNo: 'RC1234567890123', status: 'PENDING' })
+  assert.deepEqual(await market.orderStatus('MBR17000000000001234'), { orderNo: 'MBR17000000000001234', status: 'PAID' })
+  assert.equal(await market.cancelOrder('RC1234567890123'), true)
+  assert.equal(await market.cancelOrder('MBR17000000000001234'), false, '已支付订单取消失败不抛错')
+  const cancelCall = calls.find((call) => call.path === '/api/orders/RC1234567890123/cancel')
+  assert.equal(cancelCall.method, 'POST')
+  assert.equal(cancelCall.headers.authorization, `Bearer ${token}`)
 })
 
 /* ── install / installIfUnlocked / installed / skillFile ────────────── */

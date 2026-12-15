@@ -1,6 +1,6 @@
 {
   "name": "dsh-termbar",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "终端栏：在 Web GUI 右上角工具区添加终端开关按钮，点按打开/关闭底部终端面板（参考 ZCodeOnline 的交互与逻辑）。",
   "type": "module",
   "license": "MIT",
