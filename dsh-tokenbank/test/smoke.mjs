@@ -3,7 +3,8 @@
  *
  * 1. lib/tb.js against a stub token-bank portal: register returns
  *    Set-Cookie + access_key, session endpoints require the cookie,
- *    recharge pay returns HTML, /v1/models lists gateway models.
+ *    recharge create sends pay_channel=wechat + qrcode fetches the WeChat
+ *    Native QR SVG, /v1/models lists gateway models.
  * 2. lib/index.js dispatch with stub ctx: register captures the session
  *    token into the identity credential record, me/deposits ride it,
  *    low-balance action, config validation.
@@ -26,6 +27,8 @@ const BASE = `http://127.0.0.1:${PORT}`
 /* ── stub token-bank portal ──────────────────────────────────────────── */
 
 const validSession = 'sess-token-abc123'
+// 支付网关二维码 SVG 的形状(qrcode-generator 输出 + 网关补的 shape-rendering)
+const QR_SVG = '<svg shape-rendering="crispEdges" version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"  preserveAspectRatio="xMinYMin meet"><rect width="100%" height="100%" fill="white" cx="0" cy="0"/><path d="M0,0l4,0 0,4 -4,0 0,-4z M8,0l4,0 0,4 -4,0 0,-4z" stroke="transparent" fill="black"/></svg>'
 const buyRequests = [] // 收到的 /wordcoin/buy 请求体,用于断言线上字段
 const feedbackBodies = [] // 收到的 /feedback 请求体
 let feedbackRateLimited = false // 置 true 时桩返回 429(冷却中)
@@ -155,18 +158,21 @@ const portal = createServer((req, res) => {
     req.on('end', () => {
       if (cookie !== validSession) { respond(401100, null); return }
       const parsed = JSON.parse(body)
-      if (!parsed || parsed.cny_fen !== 10000) { respond(400100, null); return } // 服务端只收 {cny_fen}
-      respond(0, { order_no: 'ORD-1', status: 'pending' })
+      // 插件固定微信扫码:服务端按 pay_channel 选支付方式(缺省为支付宝),这里只认微信单
+      if (!parsed || parsed.cny_fen !== 10000 || parsed.pay_channel !== 'wechat') { respond(400100, null); return }
+      respond(0, { order_no: 'ORD-1', status: 'pending', cny_fen: 10000 })
     })
     return
   }
-  if (url.pathname === '/api/portal/recharge/orders/ORD-1/pay') {
-    res.writeHead(200, { 'Content-Type': 'text/html' })
-    res.end('<form id="alipay"><input name="foo"></form>')
+  if (url.pathname === '/api/portal/recharge/orders/ORD-1/qrcode') {
+    // 服务端代理支付网关生成微信 Native 付款二维码(需门户会话)
+    if (cookie !== validSession) { respond(401100, null); return }
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml' })
+    res.end(QR_SVG)
     return
   }
   if (url.pathname === '/api/portal/recharge/orders/ORD-1') {
-    respond(0, { order_no: 'ORD-1', status: 'paid' })
+    respond(0, { order_no: 'ORD-1', status: 'paid', cny_fen: 10000 })
     return
   }
   if (url.pathname === '/api/portal/models') {
@@ -352,7 +358,7 @@ try {
   assert.equal(promo.summary.reward_nano_usd, 2_000_000_000)
   assert.equal(promo.summary.total_referrals, 3)
 
-  // deposits + recharge pay html + gateway models
+  // deposits + recharge (wechat qrcode) + gateway models
   const deposited = await dispatch({ action: 'deposits-add', groupId: 'g1', keys: ['k1', 'k2'] })
   // k1 探活 failed 被剔除,只有 k2 入库
   assert.equal(deposited.result.accepted, 1)
@@ -389,8 +395,13 @@ try {
   assert.equal(depState.status, 'active')
   const order = await dispatch({ action: 'recharge-create', body: { cny_fen: 10000 } })
   assert.equal(order.order.order_no, 'ORD-1', 'recharge-create passes body through')
-  const pay = await dispatch({ action: 'recharge-pay', orderNo: 'ORD-1' })
-  assert.match(pay.html, /alipay/)
+  assert.equal(order.order.cny_fen, 10000, 'order echoes amount')
+  const qr = await dispatch({ action: 'recharge-qrcode', orderNo: 'ORD-1' })
+  assert.equal(qr.svg, QR_SVG, 'recharge-qrcode returns the WeChat QR SVG from the portal')
+  await assert.rejects(dispatch({ action: 'recharge-qrcode', orderNo: '../evil' }), /bad order no/, 'qrcode order no is validated before hitting the portal')
+  for (const gone of ['recharge-pay', 'recharge-open-pay']) {
+    await assert.rejects(dispatch({ action: gone, orderNo: 'ORD-1' }), /unknown action/, gone + ' removed (no more external cashier page)')
+  }
   const models = await dispatch({ action: 'gateway-models' })
   // portal /models 目录优先:带能力元数据;身份记录里的 signup key 仍在
   assert.deepEqual(models.models.map((m) => m.id), ['glm-5.3-flash', 'glm-5.3'])
@@ -896,6 +907,229 @@ try {
   assert.doesNotMatch(codeNoComments, /tradeView: 'leaderboard'|props\.footer|hasFooter|\bfooter:/, '无排行榜子弹窗与 footer 槽')
   assert.match(codeNoComments, /className: 'tb-trade-body'/, '交易弹窗主体为两栏 grid')
   assert.match(codeNoComments, /@media \(max-width:760px\)\{\.tb-trade-sheet\{height:auto!important/, '窄屏:弹窗恢复整页滚动,排行榜栏限高自滚')
+
+  /* ── 5. 账户弹窗内的微信扫码充值:下单 → 弹窗内二维码 → 轮询到账(桩 React + 桩 fetch/localStorage) ──
+   *  宿主固定 pay_channel=wechat;二维码 SVG 按可信子集解析成虚拟节点内嵌,不走 innerHTML/<img data:>。 */
+  {
+    const Inline = window.__TB__.rechargePanel
+    const parseQrSvg = window.__TB__.parseQrSvg
+    assert.equal(typeof Inline, 'function', '调试句柄暴露充值面板')
+    // SVG 可信子集:只放行绘图标签与几何/填充属性
+    const qrNodes = parseQrSvg(QR_SVG)
+    assert.equal(qrNodes.type, 'svg', '二维码 SVG 解析为 svg 虚拟节点')
+    assert.equal(qrNodes.props.shapeRendering, 'crispEdges', '连字符属性转 camelCase')
+    assert.equal(qrNodes.props.style.fill, '#000', '根节点固定黑色模块(深色主题下仍可识别)')
+    assert.deepEqual(qrNodes.children[0].map((n) => n.type), ['rect', 'path'], 'rect/path 子节点保留')
+    assert.equal(qrNodes.children[0][1].props.fill, 'black')
+    for (const bad of [
+      '<svg onload="alert(1)"><rect/></svg>',
+      '<svg><script>alert(1)</script></svg>',
+      // 无属性的外来标签:只靠标签白名单拦(属性白名单帮不上忙)
+      '<svg><script/></svg>',
+      '<svg><constructor fill="black"/></svg>',
+      '<svg>' + '<g>'.repeat(65) + '<rect/>' + '</g>'.repeat(65) + '</svg>',
+      '<svg><image/></svg>',
+      '<svg><foreignObject/></svg>',
+      '<svg><style/></svg>',
+      '<svg><svg:rect/></svg>',
+      '<svg><!-- comment --><rect/></svg>',
+      '<?xml version="1.0"?><svg><rect/></svg>',
+      '<svg><image href="https://evil/x.png"/></svg>',
+      '<svg><a href="https://evil">x</a></svg>',
+      '<svg><rect fill="url(javascript:alert(1))"/></svg>',
+      '<svg><rect fill="&#106;avascript:x"/></svg>',
+      '<svg xmlns="http://evil.example/svg"><rect/></svg>',
+      '<svg><rect/></svg><script>alert(1)</script>',
+      'hi<svg><rect/></svg>',
+      '<svg><rect></svg>',
+      '<svg><rect/><path/></svg></svg>',
+      '<svg>text<rect/></svg>',
+      '<img src=x onerror=alert(1)>',
+      null,
+      '<svg>' + '<rect/>'.repeat(50000) + '</svg>',
+    ]) assert.equal(parseQrSvg(bad), null, '拒绝非可信 SVG: ' + String(bad).slice(0, 48))
+    const titled = parseQrSvg(' \n<svg><title>微信支付</title><g><path d="M0,0l4,0"/></g></svg> ')
+    assert.deepEqual(titled.children[0].map((n) => n.type), ['title', 'g'], '嵌套分组按层级还原')
+    assert.equal(text(titled.children[0][0]), '微信支付', 'title 文本保留(标签间只允许 title 内的纯文本)')
+
+    const mem = new Map()
+    globalThis.localStorage = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => { mem.set(k, String(v)) },
+      removeItem: (k) => { mem.delete(k) },
+    }
+    const realTimeout = globalThis.setTimeout
+    // 轮询/重试间隔压缩到 1ms,整段流程毫秒级跑完
+    globalThis.setTimeout = (fn, ms, ...rest) => realTimeout(fn, Math.min(Number(ms) || 0, 1), ...rest)
+    const waitFor = async (cond, label, tries = 400) => {
+      for (let i = 0; i < tries && !cond(); i++) await new Promise((r) => realTimeout(r, 5))
+      assert.ok(cond(), '等待超时: ' + label)
+    }
+    const flow = { qrFail: 0, createError: null, statuses: [] }
+    const calls = []
+    const baseFetch = globalThis.fetch
+    globalThis.fetch = async (url, init) => {
+      const body = JSON.parse(init.body)
+      if (!String(body.action || '').startsWith('recharge-')) return baseFetch(url, init)
+      calls.push(body)
+      const ok = (extra) => ({ json: async () => ({ ok: true, ...extra }) })
+      const fail = (error, code) => ({ json: async () => ({ ok: false, error, code }) })
+      if (body.action === 'recharge-config') return ok({ config: { packages: [{ cny_fen: 10000, credit_nano_usd: 15380000000, bonus_nano_usd: 0 }] } })
+      if (body.action === 'recharge-create') {
+        if (flow.createGate) await flow.createGate
+        if (flow.createError) return fail(flow.createError)
+        return ok({ order: { order_no: 'ORD-1', status: 'pending', cny_fen: body.body.cny_fen } })
+      }
+      if (body.action === 'recharge-qrcode') {
+        if (flow.qrError) return fail(flow.qrError.message, flow.qrError.code)
+        if (flow.qrFail > 0) { flow.qrFail--; return fail('qrcode HTTP 502') }
+        return ok({ svg: QR_SVG })
+      }
+      if (body.action === 'recharge-order') return ok({ order: { order_no: body.orderNo, status: flow.statuses.shift() || 'pending', cny_fen: 10000 } })
+      return ok({})
+    }
+    const count = (action) => calls.filter((c) => c.action === action).length
+    let paid = 0
+    const props = { onPaid() { paid++ } }
+    const mount = () => { hookState.delete(Inline); const t = render(Inline, props); flush(Inline); return t }
+    const view = () => render(Inline, props)
+    const button = (tree, label) => findAll(tree, (n) => n.type === 'button' && text(n) === label)[0]
+    const primaryOf = (tree) => findAll(tree, (n) => n.type === 'button' && text(n).includes('TOKEN'))[0]
+    const isQrView = (tree) => findAll(tree, has('data-tb-recharge', 'qr')).length === 1
+
+    // 套餐视图 → 点主按钮:下单(只传金额)→ 进入二维码视图 → 轮询到账
+    mount()
+    await tick()
+    let tree = view()
+    assert.equal(isQrView(tree), false, '初始为套餐视图')
+    assert.ok(primaryOf(tree), '套餐视图有「立即获得…TOKEN」主按钮')
+    // 默认选中 ¥100 档:只有它高亮(加粗),其余套餐不加粗
+    const tierButtons = findAll(tree, (n) => n.type === 'button' && /¥\d/.test(text(n)) && text(n) !== '取消')
+    const boldTiers = tierButtons.filter((n) => n.props.style.fontWeight === 700).map(text)
+    assert.equal(boldTiers.length, 1, '只有一个档位高亮')
+    assert.match(boldTiers[0], /¥100/, '默认高亮 ¥100 档')
+    flow.statuses = ['pending', 'pending'] // 先保持待支付，断言完二维码视图再放行 paid
+    primaryOf(tree).props.onClick()
+    await waitFor(() => mem.get('dsh-tokenbank/pending-order') === 'ORD-1', '下单后记住未完结订单')
+    await waitFor(() => isQrView(view()), '下单后切到二维码视图')
+    assert.deepEqual(calls.filter((c) => c.action === 'recharge-create')[0].body, { cny_fen: 10000 }, '下单只传默认套餐金额 ¥100(pay_channel 由宿主固定为 wechat)')
+    tree = view()
+    assert.match(text(tree), /微信扫码支付 ¥100\.00/, '二维码标题带订单金额')
+    assert.equal(findAll(tree, has('data-tb-recharge-qr', '1')).length, 1, '二维码白底容器')
+    assert.equal(findAll(tree, (n) => n.type === 'svg').length, 1, '二维码以 svg 虚拟节点内嵌(不经 img/innerHTML)')
+    assert.match(text(tree), /扫一扫/, '提示用微信扫一扫付款')
+    flow.statuses.push('paid')
+    await waitFor(() => paid === 1, '轮询到 paid 后回调 onPaid')
+    tree = view()
+    assert.equal(isQrView(tree), false, '到账后回到套餐视图')
+    assert.equal(mem.has('dsh-tokenbank/pending-order'), false, '到账后清除未完结订单')
+    const pollsAfterPaid = count('recharge-order')
+    await new Promise((r) => realTimeout(r, 30))
+    assert.equal(count('recharge-order'), pollsAfterPaid, '到账后停止轮询')
+
+    // 取码连续 3 次失败:回到套餐视图,给出「重试二维码 / 去官网充值」,未完结订单保留
+    flow.qrFail = 3
+    flow.statuses = ['pending', 'pending']
+    mount()
+    await tick()
+    primaryOf(view()).props.onClick()
+    const qrBefore = count('recharge-qrcode')
+    await waitFor(() => count('recharge-qrcode') === qrBefore + 3, '取码重试 3 次')
+    await waitFor(() => button(view(), '重试二维码'), '取码失败后出现重试按钮')
+    tree = view()
+    assert.equal(isQrView(tree), false, '取码失败回到套餐视图')
+    assert.ok(button(tree, '放弃这笔订单，重新下单'), '可重试的失败态提供放弃入口')
+    assert.match(text(tree), /二维码获取失败/, '提示取码失败')
+    assert.equal(mem.get('dsh-tokenbank/pending-order'), 'ORD-1', '取码失败不清未完结订单')
+    flow.qrFail = 0
+    button(tree, '重试二维码').props.onClick()
+    await waitFor(() => isQrView(view()), '重试后拿到二维码')
+    // 取消:停轮询、清未完结订单、回到套餐视图
+    button(view(), '取消').props.onClick()
+    tree = view()
+    assert.equal(isQrView(tree), false, '取消后回到套餐视图')
+    assert.equal(mem.has('dsh-tokenbank/pending-order'), false, '取消后清除未完结订单')
+    const pollsAtCancel = count('recharge-order')
+    await new Promise((r) => realTimeout(r, 30))
+    assert.equal(count('recharge-order'), pollsAtCancel, '取消后不再轮询')
+
+    // 重开弹窗:续查上次未完结的订单(直接进二维码视图),到账后回调
+    mem.set('dsh-tokenbank/pending-order', 'ORD-1')
+    flow.statuses = ['pending', 'paid']
+    mount()
+    await waitFor(() => isQrView(view()), '续查直接进入二维码视图')
+    await waitFor(() => paid === 2, '续查轮询到 paid 后回调 onPaid')
+    assert.equal(mem.has('dsh-tokenbank/pending-order'), false, '续查到账后清除未完结订单')
+
+    // 续查到「不可扫码」的订单(如旧版宿主建的支付宝单,服务端回 400):不重试、清掉续查标记、提示重新下单
+    mem.set('dsh-tokenbank/pending-order', 'ORD-1')
+    flow.statuses = ['pending']
+    flow.qrError = { message: 'qrcode HTTP 400', code: 'QR_HTTP_400' }
+    const qrCallsBefore = count('recharge-qrcode')
+    mount()
+    await waitFor(() => /无法扫码支付/.test(text(view())), '不可扫码订单提示重新下单')
+    assert.equal(count('recharge-qrcode'), qrCallsBefore + 1, '不可扫码(4xx)不重试')
+    assert.equal(mem.has('dsh-tokenbank/pending-order'), false, '不可扫码订单清除续查标记')
+    tree = view()
+    assert.equal(isQrView(tree), false, '不可扫码订单不进二维码视图')
+    assert.equal(button(tree, '重试二维码'), undefined, '不可扫码订单不提供重试')
+    assert.equal(button(tree, '放弃这笔订单，重新下单'), undefined, '不可扫码订单无需放弃入口')
+    assert.equal(primaryOf(tree).props.disabled, false, '可直接重新下单')
+    flow.qrError = null
+
+    // 下单被限频:显示友好文案,不进入二维码视图
+    flow.createError = 'order rejected (reason=too_many_pending_orders)'
+    mount()
+    await tick()
+    primaryOf(view()).props.onClick()
+    await waitFor(() => /待支付订单过多/.test(text(view())), '下单被拒后显示友好文案')
+    assert.equal(count('recharge-create'), 3, '第三次下单请求发出')
+    tree = view()
+    assert.equal(isQrView(tree), false, '下单失败不进入二维码视图')
+    assert.match(text(tree), /待支付订单过多/, '限频原因映射为友好文案')
+    assert.doesNotMatch(text(tree), /reason=/, '不透出服务端原始原因串')
+    flow.createError = null
+
+    // 订单已失效:续查拿到 expired → 不进二维码视图,提示未检测到支付
+    mem.set('dsh-tokenbank/pending-order', 'ORD-1')
+    flow.statuses = ['expired']
+    mount()
+    await waitFor(() => mem.has('dsh-tokenbank/pending-order') === false, '过期订单清除未完结标记')
+    tree = view()
+    assert.equal(isQrView(tree), false, '过期订单不进二维码视图')
+    assert.match(text(tree), /订单已过期或已关闭/, '过期订单提示重新下单')
+    assert.equal(mem.has('dsh-tokenbank/pending-order'), false, '过期订单不残留续查标记')
+
+    // 下单进行中可取消:回到套餐视图;创建请求随后返回也不再进入二维码视图
+    flow.createGate = new Promise((resolve) => { flow.releaseCreate = resolve })
+    mount()
+    await tick()
+    primaryOf(view()).props.onClick()
+    await waitFor(() => /正在创建订单/.test(text(view())), '下单期间显示「正在创建订单…」')
+    tree = view()
+    assert.equal(isQrView(tree), false, '下单期间仍是套餐视图')
+    const ordersBefore = count('recharge-order')
+    button(tree, '取消').props.onClick()
+    await waitFor(() => !primaryOf(view()).props.disabled, '取消后主按钮恢复可用')
+    flow.createGate = null
+    flow.releaseCreate()
+    await tick(); await tick()
+    assert.equal(isQrView(view()), false, '取消后创建结果到达也不进二维码视图')
+    assert.equal(mem.has('dsh-tokenbank/pending-order'), false, '取消后不写续查标记')
+    assert.equal(count('recharge-order'), ordersBefore, '取消后不再查单')
+
+    // 收尾:停掉残留定时器,还原全局桩
+    for (const cell of hookState.get(Inline).cells) if (cell && typeof cell.cleanup === 'function') cell.cleanup()
+    globalThis.setTimeout = realTimeout
+    globalThis.fetch = baseFetch
+    delete globalThis.localStorage
+  }
+
+  // 支付宝彻底退出插件:三份源码都不再引用(文案、收银台页、打开外部浏览器)
+  for (const file of ['lib/client.js', 'lib/index.js', 'lib/tb.js', 'locale/zh.json', 'locale/en.json']) {
+    const code = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8')
+    assert.doesNotMatch(code, /alipay|支付宝|rechargeOpenPay/i, file + ' 不再引用支付宝')
+  }
   console.log('dsh-tokenbank smoke: all assertions passed')
 } finally {
   for (const dispose of routeDisposers.splice(0)) dispose()

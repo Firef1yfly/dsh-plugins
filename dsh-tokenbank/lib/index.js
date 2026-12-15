@@ -23,8 +23,8 @@
  *   { action: 'deposits-remove', id }          → { ok }
  *   { action: 'deposits-status', id, enabled } → { ok }
  *   { action: 'recharge-config' }              → { ok, config }
- *   { action: 'recharge-create', body }        → { ok, order }
- *   { action: 'recharge-pay', orderNo }        → { ok, html }
+ *   { action: 'recharge-create', body }        → { ok, order }   (微信扫码,宿主固定 pay_channel=wechat)
+ *   { action: 'recharge-qrcode', orderNo }     → { ok, svg }    (微信 Native 付款二维码,SVG 文本)
  *   { action: 'recharge-order', orderNo }      → { ok, order }
  *   { action: 'gateway-models', accessKey? }   → { ok, models }  (uses stored signup key when omitted)
  *   { action: 'low-balance' }                  → { ok, event }   (last matched session error)
@@ -499,24 +499,6 @@ async function dispatch(ctx, state, cfg, body) {
       const identity = await requireLive()
       return { ok: true, order: await tb.createRechargeOrder(baseUrl, identity.sessionToken, body.body ?? {}) }
     }
-    case 'recharge-open-pay': {
-      // WebView 拦新窗口且拦 blob 跳转:落地 HTML 到临时文件,用系统默认浏览器打开
-      const identity = await requireLive()
-      const orderNo2 = String(body.orderNo ?? '')
-      const html2 = await tb.payRechargeOrderHtml(baseUrl, identity.sessionToken, orderNo2)
-      const { writeFile: writeFile2 } = await import('node:fs/promises')
-      const os2 = await import('node:os')
-      const path2 = await import('node:path')
-      const file = path2.join(os2.tmpdir(), `dsh-tokenbank-pay-${orderNo2.replace(/[^A-Za-z0-9_-]/g, '')}.html`)
-      await writeFile2(file, html2, 'utf8')
-      const opener = process.platform === 'darwin' ? 'open' : process.platform === 'linux' ? 'xdg-open' : 'cmd'
-      const args2 = process.platform === 'win32' ? ['/c', 'start', '', file] : [file]
-      const { execFile: execFile2 } = await import('node:child_process')
-      await new Promise(function (resolve3, reject3) {
-        execFile2(opener, args2, function (err3) { return err3 ? reject3(err3) : resolve3() })
-      })
-      return { ok: true, file }
-    }
     case 'open-external': {
       // 用系统默认浏览器打开外部链接(仅 http/https;发码后跳邮箱用)
       const url2 = String((body.body ?? body).url ?? '')
@@ -529,12 +511,9 @@ async function dispatch(ctx, state, cfg, body) {
       })
       return { ok: true }
     }
-    case 'recharge-pay': {
+    case 'recharge-qrcode': {
       const identity = await requireLive()
-      return {
-        ok: true,
-        html: await tb.payRechargeOrderHtml(baseUrl, identity.sessionToken, String(body.orderNo ?? '')),
-      }
+      return { ok: true, svg: await tb.fetchRechargeQrcode(baseUrl, identity.sessionToken, String(body.orderNo ?? '')) }
     }
     case 'recharge-order': {
       const identity = await requireLive()

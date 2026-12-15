@@ -198,21 +198,34 @@ export const setDepositStatus = (baseUrl, sessionToken, id, enabled) =>
 export const rechargeConfig = (baseUrl, sessionToken) =>
   call(baseUrl, '/recharge/config', { sessionToken })
 
+/**
+ * 创建充值订单:固定走微信 Native 扫码支付(pay_channel=wechat),服务端据此向支付网关
+ * 申请付款二维码。只透传金额,不透传其它字段。
+ */
 export const createRechargeOrder = (baseUrl, sessionToken, body) =>
-  call(baseUrl, '/recharge/orders', { method: 'POST', sessionToken, body })
+  call(baseUrl, '/recharge/orders', {
+    method: 'POST', sessionToken,
+    body: { cny_fen: Number(body && body.cny_fen) || 0, pay_channel: 'wechat' },
+  })
 
 export const getRechargeOrder = (baseUrl, sessionToken, orderNo) =>
   call(baseUrl, `/recharge/orders/${encodeURIComponent(orderNo)}`, { sessionToken })
 
-/** Alipay page.pay auto-submit form HTML (recharge.go:291). */
-export async function payRechargeOrderHtml(baseUrl, sessionToken, orderNo) {
+/**
+ * 拉取订单的微信 Native 付款二维码(SVG 文本):由服务端代理支付网关生成,需门户会话。
+ * 客户端把 SVG 解析成虚拟节点后内嵌渲染,不经 <img src=data:>(宿主 CSP 未知)。
+ */
+export async function fetchRechargeQrcode(baseUrl, sessionToken, orderNo) {
+  const no = String(orderNo ?? '')
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(no)) throw new PortalError('bad order no')
   const url = normalizeBaseUrl(baseUrl) + PORTAL_PREFIX +
-    `/recharge/orders/${encodeURIComponent(orderNo)}/pay`
+    `/recharge/orders/${encodeURIComponent(no)}/qrcode`
   const response = await fetch(url, {
     headers: { Cookie: `${SESSION_COOKIE}=${sessionToken}` },
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(15_000),
   })
-  if (!response.ok) throw new PortalError(`pay page HTTP ${response.status}`, undefined, response.status)
+  // 带上状态码错误码(如 QR_HTTP_400):客户端据此区分「订单本身不可扫码」与「网络抖动可重试」
+  if (!response.ok) throw new PortalError(`qrcode HTTP ${response.status}`, `QR_HTTP_${response.status}`, response.status)
   return response.text()
 }
 

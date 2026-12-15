@@ -6,8 +6,8 @@
  *   - the "TokenBank" main view: account card (balance / earned / spent),
  *     sign-in (WeChat QR via browser pair-login / email + password for
  *     legacy users; first WeChat sign-in auto-creates the account), key
- *     deposits, recharge (opens the Alipay page.pay form in a new window,
- *     polls to settlement), and auto-adds the free gateway into the model
+ *     deposits, recharge (WeChat Native QR shown inline in the account
+ *     popup, then order polling), and auto-adds the free gateway into the model
  *     list after sign-in.
  *
  * All state comes from the host half's POST /dsh-tokenbank/api. The model
@@ -77,7 +77,7 @@ window.__ModuleLoader__.load({
       memberTag: '会员',
       reload: '刷新',
       recharge: '充值',
-      rechargeTip: '全网最低价：￥10 ≈ 3846万 TOKEN，比官方与中转站省 10%~25%；支付宝直付秒到账，余额永不过期。',
+      rechargeTip: '全网最低价：￥10 ≈ 3846万 TOKEN，比官方与中转站省 10%~25%；微信扫码支付秒到账，余额永不过期。',
       depositManage: '托管',
       depositGuide: '已打开模型设置,点卡片上的「一键托管」即可把 API Key 托管到 TokenBank',
       depositManageTip: '把你的 API Key 托管到 TokenBank，临时额度自动转移为永久额度保留使用。适用于周重置快到了还没用完等情况。',
@@ -93,8 +93,17 @@ window.__ModuleLoader__.load({
       orderTooManyPending: '待支付订单过多，请先完成支付或等订单过期后再试',
       orderCreateTooFrequent: '下单太频繁，请稍等一分钟再试',
       rechargeWaiting: '等待支付中…',
-      rechargeOpenPay: '打开支付页',
       rechargeCancel: '取消',
+      rechargeQrTitle: '微信扫码支付 {amount}',
+      rechargeQrHint: '打开微信「扫一扫」付款，支付完成后自动到账',
+      rechargeQrLoading: '正在获取二维码…',
+      rechargeQrFailed: '二维码获取失败，可重试或前往官网充值',
+      rechargeQrRetry: '重试二维码',
+      rechargeGoSite: '去官网充值',
+      rechargeCreating: '正在创建订单…',
+      rechargeExpired: '订单已过期或已关闭，请重新下单',
+      rechargeQrUnavailable: '该订单无法扫码支付，请重新下单',
+      rechargeCancelOrder: '放弃这笔订单，重新下单',
       composerEntry: 'TokenBank 账户',
       officialSite: 'TokenBank 官网',
       loading: '正在连接 TokenBank…',
@@ -157,10 +166,6 @@ window.__ModuleLoader__.load({
       depositSubmitNow: '立即托管',
       recharge: '充值',
       rechargeAmount: '充值套餐',
-      rechargeCreate: '下单并去支付宝付款',
-      rechargeWaiting: '支付宝支付中…',
-      rechargePaid: '支付成功，余额已到账',
-      payBlocked: '浏览器拦截了新窗口，点这里打开付款页',
       addModel: '添加到模型列表',
       modelAdded: '已添加到模型列表（TokenBank）',
       modelConflict: '模型列表已被他人修改，请到「设置 → 模型」手动确认',
@@ -342,7 +347,7 @@ window.__ModuleLoader__.load({
       addFreeModels: 'Get free models',
       getModels: 'Get models',
       freeModelsTip: 'Use paid-tier models for free — one click links them, and every TokenBank model in the list is available.',
-      rechargeTip: 'Best price anywhere: $1 for ¥6.50 — 10%~25% cheaper than official APIs and relays. Pay with Alipay, credited instantly, credit never expires.',
+      rechargeTip: 'Best price anywhere: $1 for ¥6.50 — 10%~25% cheaper than official APIs and relays. Pay by WeChat QR code, credited instantly, credit never expires.',
       modelLinked: '{n} models linked — open the model picker above the input to switch to them',
       modelListUpdated: 'Model list updated — {n} models available now',
       memberTag: 'VIP',
@@ -362,8 +367,17 @@ window.__ModuleLoader__.load({
       orderTooManyPending: 'Too many unpaid orders — complete or wait for them to expire before starting another',
       orderCreateTooFrequent: 'Orders are being created too frequently — wait a minute and try again',
       rechargeWaiting: 'Waiting for payment…',
-      rechargeOpenPay: 'Open payment page',
       rechargeCancel: 'Cancel',
+      rechargeQrTitle: 'Scan with WeChat to pay {amount}',
+      rechargeQrHint: 'Open WeChat → Scan, then pay. Your balance updates automatically once paid.',
+      rechargeQrLoading: 'Loading QR code…',
+      rechargeQrFailed: 'Could not load the QR code — retry or recharge on the website.',
+      rechargeQrRetry: 'Retry QR code',
+      rechargeGoSite: 'Recharge on website',
+      rechargeCreating: 'Creating order…',
+      rechargeExpired: 'Order expired or closed, please place a new order',
+      rechargeQrUnavailable: "This order can't be paid by QR code. Please place a new order",
+      rechargeCancelOrder: 'Abandon this order and place a new one',
       composerEntry: 'TokenBank account',
       officialSite: 'TokenBank website',
       loading: 'Connecting to TokenBank…',
@@ -427,10 +441,6 @@ window.__ModuleLoader__.load({
       depositSubmitNow: 'Deposit now',
       recharge: 'Recharge',
       rechargeAmount: 'Package',
-      rechargeCreate: 'Order & pay with Alipay',
-      rechargeWaiting: 'Waiting for payment… (Alipay opened)',
-      rechargePaid: 'Paid — balance updated',
-      payBlocked: 'The popup was blocked — click here to open the payment page',
       addModel: 'Add to model list',
       modelAdded: 'Added to the model list (TokenBank)',
       modelConflict: 'The model list changed elsewhere; confirm in Settings → Models',
@@ -849,7 +859,7 @@ window.__ModuleLoader__.load({
 
     var RECHARGE_PACKAGES = [2000, 5000, 10000, 30000, 50000]
 
-    /** 弹窗内嵌充值:选套餐 → 下单 → 新窗口支付宝 → 轮询到账。 */
+    /** 弹窗内嵌充值:选套餐 → 下单(微信 Native) → 弹窗内展示二维码 → 轮询到账。 */
     /** 千分位整数。 */
     function thousand(n) {
       return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
@@ -890,9 +900,90 @@ window.__ModuleLoader__.load({
       return String(Math.round(v))
     }
 
+
+    /* ── 微信付款二维码:支付网关返回 SVG 文本,这里按可信子集解析成 h() 虚拟节点 ──
+     *  不走 innerHTML、不经 <img src=data:>(宿主 CSP 未知);只放行绘图标签与几何/填充属性,
+     *  属性值不得含 url()/实体之类的活性语法,任何违规整体拒绝。 */
+    var QR_SVG_MAX_LENGTH = 200000
+    var QR_SVG_MAX_DEPTH = 64 // 真实二维码输出深度恒为 2,防深嵌套撑爆递归
+    var QR_SVG_TAGS = { svg: 1, g: 1, path: 1, rect: 1, circle: 1, title: 1 }
+    var QR_SVG_ATTRS = /^(viewBox|width|height|x|y|cx|cy|rx|ry|d|fill|fill-rule|fill-opacity|stroke|stroke-width|stroke-opacity|opacity|transform|shape-rendering|preserveAspectRatio|xmlns|version)$/
+    var QR_SVG_TOKEN = /<([a-zA-Z][\w:-]*)((?:\s+[a-zA-Z][\w:-]*\s*=\s*"[^"<>]*")*)\s*(\/?)>|<\/([a-zA-Z][\w:-]*)\s*>/g
+    var QR_SVG_ATTR = /([a-zA-Z][\w:-]*)\s*=\s*"([^"<>]*)"/g
+    function svgAttrName(name) {
+      return name.replace(/-([a-z])/g, function (_m, c) { return c.toUpperCase() })
+    }
+    function parseQrSvg(text) {
+      if (typeof text !== 'string') return null
+      var src = text.trim()
+      if (!src.length || src.length > QR_SVG_MAX_LENGTH || !/^<svg[\s>]/.test(src) || !src.endsWith('</svg>')) return null
+      var root = null
+      var stack = []
+      var pos = 0
+      var match
+      QR_SVG_TOKEN.lastIndex = 0
+      while ((match = QR_SVG_TOKEN.exec(src))) {
+        var gap = src.slice(pos, match.index)
+        if (gap.trim()) {
+          // 标签之间只允许空白(唯一例外:<title> 里的纯文本)
+          var topText = stack[stack.length - 1]
+          if (!topText || topText.tag !== 'title' || /[<>]/.test(gap)) return null
+          topText.text += gap
+        }
+        if (match[4]) {
+          var top = stack.pop()
+          if (!top || top.tag !== match[4]) return null
+          if (stack.length) stack[stack.length - 1].children.push(top)
+          else if (root) return null
+          else root = top
+        } else {
+          var tag = match[1].toLowerCase()
+          if (!Object.prototype.hasOwnProperty.call(QR_SVG_TAGS, tag)) return null
+          if (!stack.length && (root || tag !== 'svg')) return null
+          if (stack.length && stack[stack.length - 1].tag === 'title') return null
+          var attrs = {}
+          var am
+          QR_SVG_ATTR.lastIndex = 0
+          while ((am = QR_SVG_ATTR.exec(match[2]))) {
+            if (!QR_SVG_ATTRS.test(am[1])) return null
+            if (am[1] === 'xmlns') { if (am[2] !== 'http://www.w3.org/2000/svg') return null }
+            else if (/[&(){}:;<>\\]/.test(am[2])) return null
+            attrs[svgAttrName(am[1])] = am[2]
+          }
+          var item = { tag: tag, attrs: attrs, children: [], text: '' }
+          if (!match[3]) {
+            if (stack.length >= QR_SVG_MAX_DEPTH) return null
+            stack.push(item)
+          }
+          else if (stack.length) stack[stack.length - 1].children.push(item)
+          else root = item
+        }
+        pos = match.index + match[0].length
+      }
+      if (stack.length || pos !== src.length || !root || root.tag !== 'svg') return null
+      return qrSvgToVdom(root, 'qr')
+    }
+    function qrSvgToVdom(node, path) {
+      var attrs = Object.assign({ key: path }, node.attrs)
+      if (path === 'qr') {
+        // 根节点撑满白色容器;模块颜色不继承主题,固定黑色保证任何主题下可识别
+        attrs.width = '100%'
+        attrs.height = '100%'
+        attrs.style = { display: 'block', width: '100%', height: '100%', fill: '#000' }
+      }
+      if (node.tag === 'title') return h('title', attrs, node.text)
+      return h(node.tag, attrs, node.children.map(function (kid, i) { return qrSvgToVdom(kid, path + '.' + i) }))
+    }
+    function sleep(ms) {
+      return new Promise(function (r) { setTimeout(r, ms) })
+    }
+    var PENDING_ORDER_KEY = 'dsh-tokenbank/pending-order'
+    var RECHARGE_POLL_MS = 3000
+    var RECHARGE_WAIT_MS = 35 * 60 * 1000 // 订单有效期 30 分钟,留余量等服务端返回 expired
+
     function InlineRecharge(props) {
-      // 默认选中 ¥50 档(5000 分)
-      var picked = React.useState(5000)
+      // 默认选中 ¥100 档(10000 分)
+      var picked = React.useState(10000)
       var busy = React.useState(false)
       var err = React.useState('')
       var packs = React.useState(null) // [{fen, usd, tokens}]
@@ -1001,66 +1092,181 @@ window.__ModuleLoader__.load({
       React.useEffect(function () {
         loadPacks().catch(function () {})
       }, [])
-      // 同页跳转支付回来后,续查未完结订单
-      React.useEffect(function () {
-        var saved = null
-        try { saved = localStorage.getItem('dsh-tokenbank/pending-order') } catch (e5) {}
-        if (!saved) return
-        busy[1](true)
-        var deadline = Date.now() + 180000
-        var timer = window.setInterval(async function () {
-          var res = await api('recharge-order', { orderNo: saved }).catch(function () { return null })
-          var status = res && res.order && (res.order.status || res.order.state)
-          if (status === 'paid' || status === 'settled' || status === 'success') {
-            window.clearInterval(timer)
-            try { localStorage.removeItem('dsh-tokenbank/pending-order') } catch (e6) {}
-            busy[1](false)
-            await loadPacks() // 首充到账后刷新,隐藏对应档位营销行
-            props.onPaid()
-          } else if (status === 'failed' || status === 'expired' || Date.now() > deadline) {
-            window.clearInterval(timer)
-            try { localStorage.removeItem('dsh-tokenbank/pending-order') } catch (e7) {}
-            busy[1](false)
-            err[1](pageT('rechargePending'))
+      // ---- 微信扫码支付:下单后在弹窗内展示二维码,轮询订单状态直到到账 ----
+      var qr = React.useState(null) // { orderNo, fen, nodes }:已取到二维码的订单
+      var qrFailed = React.useState('') // 取码失败的订单号(非空时在套餐视图给出重试入口)
+      var waiting = React.useState('') // 等待支付中的订单号(非空时切到二维码视图)
+      var waitFen = React.useState(0) // 等待支付订单的金额(分);续查时由订单接口补齐,补齐前标题不显示金额
+      // 可变实例句柄:标记取消/卸载,让进行中的轮询及时停下(不用 useRef,桩 React 不记忆 ref)
+      var life = React.useState(function () { return { run: null, alive: true } })[0]
+      function clearPendingOrder() {
+        try { localStorage.removeItem(PENDING_ORDER_KEY) } catch (e5) {}
+      }
+      function orderStatus(res) {
+        return (res && res.order && (res.order.status || res.order.state)) || ''
+      }
+      function isPaidStatus(status) {
+        return status === 'paid' || status === 'settled' || status === 'success'
+      }
+      function isDeadStatus(status) {
+        return status === 'failed' || status === 'expired' || status === 'closed'
+      }
+      function friendlyError(e) {
+        // 下单限频拒绝原因在 msg 尾部（服务端以 "(reason=xxx)" 形式附带，见 index.js:731），
+        // 映射为友好文案，未识别回退服务端原文。
+        var msg = String((e && e.message) || e)
+        if (/too_many_pending_orders/.test(msg)) msg = pageT('orderTooManyPending')
+        else if (/order_create_too_frequent/.test(msg)) msg = pageT('orderCreateTooFrequent')
+        return msg
+      }
+      var onPaid = async function () {
+        clearPendingOrder()
+        qr[1](null); waiting[1](''); qrFailed[1](''); err[1]('')
+        await loadPacks() // 首充到账后刷新,隐藏对应档位营销行
+        if (typeof props.onPaid === 'function') props.onPaid()
+      }
+      // 取码最多 3 次:服务端到支付网关偶发超时(回 502),稍后重试即可恢复
+      var fetchQrNodes = async function (orderNo, run) {
+        var lastErr = null
+        for (var attempt = 0; attempt < 3; attempt++) {
+          if (attempt > 0) await sleep(600 * attempt)
+          if (run.cancelled || !life.alive) return null
+          try {
+            var res = await api('recharge-qrcode', { orderNo: orderNo })
+            var nodes = parseQrSvg(res && res.svg)
+            if (nodes) return nodes
+            lastErr = new Error('invalid qrcode svg')
+          } catch (e1) {
+            if (e1 && /^QR_HTTP_4\d\d$/.test(String(e1.code)) && e1.code !== 'QR_HTTP_408' && e1.code !== 'QR_HTTP_429') { e1.nonRetryable = true; throw e1 }
+            lastErr = e1
           }
-        }, 3000)
-        return function () { window.clearInterval(timer) }
-      }, [])
-      var pay = async function () {
-        busy[1](true); err[1]('')
+        }
+        throw lastErr || new Error('qrcode unavailable')
+      }
+      // 等待某订单支付:展示二维码并轮询,直到到账 / 失效 / 取消 / 超时
+      var waitOrder = async function (orderNo, fen) {
+        if (life.run) life.run.cancelled = true // 新 run 接管,旧 run 在下一检查点退出
+        var run = { cancelled: false }
+        life.run = run
+        waitFen[1](fen > 0 ? fen : 0)
+        waiting[1](orderNo); busy[1](true); err[1](''); qrFailed[1]('')
         try {
-          var created = await api('recharge-create', { body: { cny_fen: picked[0] } })
-          var od = created && (created.order || created)
-          var orderNo = created && (created.orderNo || od && (od.order_no || od.orderNo || od.no))
-          if (!orderNo) throw new Error('no order no')
-          // WebView 拦新窗口也拦 blob 跳转:直接让宿主用系统默认浏览器打开支付宝收银台
-          try { localStorage.setItem('dsh-tokenbank/pending-order', orderNo) } catch (e4) {}
-          await api('recharge-open-pay', { orderNo: orderNo })
-          var deadline = Date.now() + 180000
-          var paid = false
-          while (Date.now() < deadline) {
-            await new Promise(function (r) { setTimeout(r, 3000) })
-            var res = await api('recharge-order', { orderNo: orderNo }).catch(function () { return null })
-            var status = res && res.order && (res.order.status || res.order.state)
-            if (status === 'paid' || status === 'settled' || status === 'success') { paid = true; break }
-            if (status === 'failed' || status === 'expired') break
-          }
-          if (paid) {
-            busy[1](false)
-            await loadPacks() // 首充到账后刷新,隐藏对应档位营销行
-            props.onPaid()
+          var first = await api('recharge-order', { orderNo: orderNo }).catch(function () { return null })
+          if (run.cancelled || !life.alive) return
+          var s0 = orderStatus(first)
+          if (!(fen > 0)) fen = Number(first && first.order && first.order.cny_fen) || 0
+          waitFen[1](fen > 0 ? fen : 0)
+          if (isPaidStatus(s0)) { await onPaid(); return }
+          if (isDeadStatus(s0)) { clearPendingOrder(); err[1](pageT('rechargeExpired')); return }
+          var nodes
+          try {
+            nodes = await fetchQrNodes(orderNo, run)
+          } catch (e3) {
+            if (run.cancelled || !life.alive) return
+            if (e3 && e3.nonRetryable) {
+              // 订单本身不可扫码(如旧版宿主按旧渠道建出的订单、订单已关闭):清掉续查标记,直接让用户重新下单
+              clearPendingOrder(); qrFailed[1](''); err[1](pageT('rechargeQrUnavailable'))
+              return
+            }
+            qrFailed[1](orderNo)
+            err[1](pageT('rechargeQrFailed'))
             return
+          }
+          if (!nodes || run.cancelled || !life.alive) return
+          qr[1]({ orderNo: orderNo, fen: fen || picked[0], nodes: nodes })
+          var started = Date.now()
+          var deadline = started + RECHARGE_WAIT_MS
+          while (Date.now() < deadline) {
+            // 前 2 分钟 3s 一查,之后退避到 10s(订单有效期 30 分钟)
+            await sleep(Date.now() - started > 120000 ? 10000 : RECHARGE_POLL_MS)
+            if (run.cancelled || !life.alive) return
+            var res = await api('recharge-order', { orderNo: orderNo }).catch(function () { return null })
+            if (run.cancelled || !life.alive) return
+            var status = orderStatus(res)
+            if (isPaidStatus(status)) { await onPaid(); return }
+            if (isDeadStatus(status)) { clearPendingOrder(); err[1](pageT('rechargeExpired')); return }
           }
           err[1](pageT('rechargePending'))
         } catch (e2) {
-          // 下单限频拒绝原因在 msg 尾部（服务端以 "(reason=xxx)" 形式附带，见 index.js:931），
-          // 映射为友好文案，未识别回退服务端原文。
-          var msg2 = String(e2.message || e2)
-          if (/too_many_pending_orders/.test(msg2)) msg2 = pageT('orderTooManyPending')
-          else if (/order_create_too_frequent/.test(msg2)) msg2 = pageT('orderCreateTooFrequent')
-          err[1](msg2)
+          if (!run.cancelled && life.alive) err[1](friendlyError(e2))
+        } finally {
+          if (life.run === run) {
+            life.run = null
+            if (life.alive && !run.cancelled) { qr[1](null); waiting[1](''); busy[1](false); waitFen[1](0) }
+          }
         }
-        busy[1](false)
+      }
+      // 重开弹窗/重载后:续查上次未完结的订单(下单时已写入 localStorage)
+      React.useEffect(function () {
+        life.alive = true
+        var saved = null
+        try { saved = localStorage.getItem(PENDING_ORDER_KEY) } catch (e6) {}
+        if (saved) waitOrder(saved, 0).catch(function () {})
+        return function () {
+          life.alive = false // 关闭弹窗即停轮询,下次打开再续查
+          if (life.run) life.run.cancelled = true
+        }
+      }, [])
+      var pay = async function () {
+        // 下单阶段就登记为当前 run:服务端同步向网关下单最长要等 20s,期间可取消
+        var createRun = { cancelled: false }
+        if (life.run) life.run.cancelled = true
+        life.run = createRun
+        busy[1](true); err[1]('')
+        var orderNo
+        var fen = 0
+        try {
+          // 支付方式由宿主固定为微信(pay_channel=wechat),这里只传金额
+          var created = await api('recharge-create', { body: { cny_fen: picked[0] } })
+          var od = created && (created.order || created)
+          orderNo = created && (created.orderNo || od && (od.order_no || od.orderNo || od.no))
+          if (!orderNo) throw new Error('no order no')
+          fen = Number(od && od.cny_fen) || 0
+        } catch (e2) {
+          if (life.run === createRun) life.run = null
+          busy[1](false)
+          err[1](friendlyError(e2))
+          return
+        }
+        if (createRun.cancelled || !life.alive) return // 已取消/弹窗已关:该单留给服务端过期,不进二维码视图
+        try { localStorage.setItem(PENDING_ORDER_KEY, orderNo) } catch (e4) {}
+        await waitOrder(orderNo, fen)
+      }
+      var cancelWaiting = function () {
+        if (life.run) life.run.cancelled = true
+        clearPendingOrder()
+        qr[1](null); waiting[1](''); busy[1](false); err[1](''); waitFen[1](0)
+      }
+      var retryQr = function () {
+        waitOrder(qrFailed[0], 0).catch(function () {})
+      }
+      var goSite = function () {
+        api('open-external', { url: (tbStore.state.portalUrl || 'https://bank.skillpie.cn') + '/' }).catch(function () {})
+      }
+      var secondaryButtonStyle = Object.assign({}, buttonStyle, { justifyContent: 'center', flex: '1 1 0' })
+      if (waiting[0]) {
+        var qfen = waitFen[0]
+        return h('div', {
+          'data-tb-recharge': 'qr',
+          style: { display: 'flex', flexDirection: 'column', gap: 8, padding: 0 },
+        },
+          h('div', { style: { fontWeight: 700, fontSize: 13, textAlign: 'center' } },
+            pageT('rechargeQrTitle').replace(/\s*\{amount\}/, qfen > 0 ? ' ¥' + (qfen / 100).toFixed(2) : '')),
+          // 二维码放白底盒子:黑码浅底不随深色主题反转(微信识别要求),四周留静区
+          h('div', {
+            'data-tb-recharge-qr': '1',
+            style: {
+              width: 168, height: 168, padding: 10, margin: '0 auto', boxSizing: 'border-box',
+              background: '#fff', borderRadius: 8, border: '1px solid var(--dsw-alias-border-l2, #c9ccd1)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            },
+          }, qr[0] && qr[0].nodes
+            ? qr[0].nodes
+            : h('div', { style: { fontSize: 12, color: '#888' } }, pageT('rechargeQrLoading'))),
+          h('div', { style: { fontSize: 12, lineHeight: '18px', color: 'var(--dsw-alias-label-secondary, #888)', textAlign: 'center' } },
+            pageT('rechargeQrHint')),
+          h('button', { type: 'button', style: secondaryButtonStyle, onClick: cancelWaiting }, pageT('rechargeCancel')),
+        )
       }
       return h('div', {
         style: { display: 'flex', flexDirection: 'column', gap: 8, padding: 0 },
@@ -1071,12 +1277,7 @@ window.__ModuleLoader__.load({
           (packs[0] || [
             { fen: 2000 }, { fen: 5000 }, { fen: 10000 }, { fen: 30000 },
           ]).map(function (pk) {
-            var label
-            if (pk.usd !== undefined) {
-              label = '¥' + (pk.fen / 100)
-            } else {
-              label = '¥' + (pk.fen / 100)
-            }
+            var label = '¥' + (pk.fen / 100)
             return h('button', {
               key: pk.fen, type: 'button',
               style: Object.assign({}, buttonStyle, {
@@ -1089,11 +1290,14 @@ window.__ModuleLoader__.load({
             }, label)
           })),
         err[0] && !busy[0] ? h('div', { style: errorStyle }, err[0]) : null,
-        h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #888)', textAlign: 'center' } },
-          (function () {
-            var parts = rechargeHint(picked[0], pickedCredit(picked[0]))
-            return [parts[0], h('span', { style: { color: '#ff4f1f', fontWeight: 600 } }, parts[1])]
-          })()),
+        // 取码失败:原地重试,或去官网充值(不再打开外部收银台)
+        qrFailed[0] && !busy[0]
+          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+              h('button', { type: 'button', style: secondaryButtonStyle, onClick: retryQr }, pageT('rechargeQrRetry')),
+              h('button', { type: 'button', style: secondaryButtonStyle, onClick: goSite }, pageT('rechargeGoSite')),
+              h('button', { type: 'button', style: Object.assign({}, quietLinkStyleShared, { alignSelf: 'center' }), onClick: cancelWaiting }, pageT('rechargeCancelOrder')),
+            )
+          : null,
         h('div', {
           style: {
             padding: 10, borderRadius: 8,
@@ -1135,7 +1339,7 @@ window.__ModuleLoader__.load({
           type: 'button', className: 'tb-sheen-tag',
           style: Object.assign({}, primaryButtonStyle, { justifyContent: 'center' }),
           disabled: busy[0], onClick: pay,
-        }, busy[0] ? pageT('rechargeWaiting') : (function () {
+        }, busy[0] ? pageT(waiting[0] ? 'rechargeWaiting' : 'rechargeCreating') : (function () {
           // 按钮文案带出可获得的词元总量:基础词元用 RECHARGE_HINTS 锚点(固定口径,与提示行/价格对比一致;
           // 接口折算的 pk.tokens 随行情价波动不可靠),叠加首充赠,如「立即获得3.8亿TOKEN」「立即获得16亿TOKEN」
           var base = RECHARGE_HINTS[picked[0]]
@@ -1159,13 +1363,8 @@ window.__ModuleLoader__.load({
           }
           return pageT('rechargePay')
         })()),
-        busy[0] ? h('button', {
-          type: 'button', style: Object.assign({}, buttonStyle, { justifyContent: 'center' }),
-          onClick: function () {
-            busy[1](false); err[1]('')
-            try { localStorage.removeItem('dsh-tokenbank/pending-order') } catch (e8) {}
-          },
-        }, pageT('rechargeCancel')) : null,
+        // 下单中(尚未进入二维码视图)也可取消:停等并回到套餐视图
+        busy[0] && !waiting[0] ? h('button', { type: 'button', style: secondaryButtonStyle, onClick: cancelWaiting }, pageT('rechargeCancel')) : null,
       )
     }
 
@@ -3929,8 +4128,8 @@ window.__ModuleLoader__.load({
             locale: NS,
           }, DepositHint)
         })
-        // 调试句柄:无头验证/排障用,直接驱动全局状态(弹窗等)
-        if (typeof window !== 'undefined') window.__TB__ = { openDeposit: function () { tbStore.set({ depositOpen: true }) }, store: tbStore }
+        // 调试句柄:无头验证/排障用,直接驱动全局状态(弹窗等);rechargePanel/parseQrSvg 供冒烟测试单独渲染充值面板
+        if (typeof window !== 'undefined') window.__TB__ = { openDeposit: function () { tbStore.set({ depositOpen: true }) }, store: tbStore, rechargePanel: InlineRecharge, parseQrSvg: parseQrSvg }
       },
     }
   },
