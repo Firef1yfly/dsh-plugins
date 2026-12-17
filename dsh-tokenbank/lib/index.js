@@ -120,7 +120,7 @@ async function dispatch(ctx, state, cfg, body) {
   switch (action) {
     case 'status': {
       const identity = await readIdentity(ctx)
-      if (!identityLive(identity)) return { ok: true, loggedIn: false, portalUrl: baseUrl, baseURL: baseUrl }
+      if (!identityLive(identity)) return { ok: true, loggedIn: false, isMember: false, portalUrl: baseUrl, baseURL: baseUrl }
       try {
         const data = await tb.me(baseUrl, identity.sessionToken)
         let accessKey = identity.accessKey ?? ''
@@ -142,6 +142,8 @@ async function dispatch(ctx, state, cfg, body) {
           ok: true, loggedIn: true, portalUrl: baseUrl, baseURL: baseUrl,
           email: identity.email, user: data.user, account: data.account,
           accessKey,
+          // 门户 /me 的 is_member:客户端据此在模型菜单里拦截会员专享模型的切换
+          isMember: data.is_member === true,
           depositCount: data.deposit_count, activeKeyCount: data.active_key_count,
           depositRateMicros: data.deposit_rate_micros,
           // 平台托管总数(门户总览页「托管凭证 x / y」的分母)
@@ -149,7 +151,7 @@ async function dispatch(ctx, state, cfg, body) {
         }
       } catch (error) {
         if (error instanceof PortalError && (error.status === 401 || error.status === 403)) {
-          return { ok: true, loggedIn: false, portalUrl: baseUrl, baseURL: baseUrl, expired: true }
+          return { ok: true, loggedIn: false, isMember: false, portalUrl: baseUrl, baseURL: baseUrl, expired: true }
         }
         throw error
       }

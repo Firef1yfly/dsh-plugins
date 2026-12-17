@@ -75,6 +75,8 @@ window.__ModuleLoader__.load({
       modelLinked: '已接入 {n} 个模型,点输入框上方的模型选择器即可切换使用',
       modelListUpdated: '模型列表已更新:当前 {n} 个可用模型',
       memberTag: '会员',
+      memberOnlyToast: '切换模型失败：需要开通会员',
+      memberOnlyToastDetail: '该模型为会员专享，充值任意档位升级为会员后即可使用',
       reload: '刷新',
       recharge: '充值',
       rechargeTip: '全网最低价：￥10 ≈ 3846万 TOKEN，比官方与中转站省 10%~25%；微信扫码支付秒到账，充值本金永久有效，充值赠送暂不自动失效。',
@@ -353,6 +355,8 @@ window.__ModuleLoader__.load({
       modelLinked: '{n} models linked — open the model picker above the input to switch to them',
       modelListUpdated: 'Model list updated — {n} models available now',
       memberTag: 'VIP',
+      memberOnlyToast: 'Model switch failed — membership required',
+      memberOnlyToastDetail: 'This model is reserved for members. Top up any plan to upgrade to membership and use it.',
       reload: 'Reload',
       recharge: 'Recharge',
       depositManage: 'Manage keys',
@@ -589,6 +593,8 @@ window.__ModuleLoader__.load({
         requestError.code = payload && payload.code
         throw requestError
       }
+      // status 响应带回会员身份;缓存到 tbStore,供模型菜单点击拦截做同步判断
+      if (typeof payload.isMember === 'boolean') tbStore.set({ isMember: payload.isMember })
       return payload
     }
 
@@ -682,7 +688,7 @@ window.__ModuleLoader__.load({
 
     var runtimeCtx = null // apply() 注入,overlay 里 addProviderToModels 用
     var tbStore = {
-      state: { authOpen: false, authMode: 'login', lowBalanceSeq: 0 , notify: null, loggedIn: null, tradingOpen: false, tradeView: null, leaderboardEnabled: null, meName: '', meAvatar: '', promoOpen: false, messagesOpen: false, unreadCount: 0},
+      state: { authOpen: false, authMode: 'login', lowBalanceSeq: 0 , notify: null, loggedIn: null, isMember: null, tradingOpen: false, tradeView: null, leaderboardEnabled: null, meName: '', meAvatar: '', promoOpen: false, messagesOpen: false, unreadCount: 0},
       listeners: [],
       get: function () { return tbStore.state },
       subscribe: function (fn) {
@@ -3851,6 +3857,28 @@ window.__ModuleLoader__.load({
       } catch (e) { /* document 监听器内异常不能冒泡到宿主 */ }
     }
 
+    /* ── 非会员点击会员专享模型:阻止切换并弹提示 ─────────────────────────
+     * 模型菜单行是 button[role="menuitemradio"],其模型名 span 带
+     * data-provider-id/data-model-id。捕获阶段拦下点击:当前选中的模型保持不变,
+     * 键盘 Enter/Space 触发的原生 click 也会走到这里。 */
+    function onMemberModelClick(ev) {
+      try {
+        var target = ev && ev.target
+        if (!target || typeof target.closest !== 'function') return
+        var row = target.closest('button[role="menuitemradio"]')
+        if (!row) return
+        var label = row.querySelector('span[data-provider-id="' + MODEL_ROUTE + '"][data-model-id]')
+        if (!label) return
+        var modelId = label.getAttribute('data-model-id')
+        if (!modelId || memberModelIds.indexOf(modelId) === -1) return
+        if (tbStore.get().isMember === true) return
+        ev.preventDefault()
+        ev.stopPropagation()
+        if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation()
+        tbStore.set({ notify: { kind: 'error', title: pageT('memberOnlyToast'), detail: pageT('memberOnlyToastDetail') } })
+      } catch (e) { /* document 监听器内异常不能冒泡到宿主 */ }
+    }
+
     /** 退出登录:从模型列表移除 TokenBank provider(尽力而为,失败不阻塞登出)。 */
     async function removeProviderFromModels(ctx) {
       setMemberModels([]) // provider 都移除了,会员标签一并清掉
@@ -4101,10 +4129,12 @@ window.__ModuleLoader__.load({
         // dispose 时移除监听。
         if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
           document.addEventListener('click', onModelTriggerClick, true)
+          document.addEventListener('click', onMemberModelClick, true)
           ctx.effect(function () {
             return function () {
               modelSyncState.inflight = false
               document.removeEventListener('click', onModelTriggerClick, true)
+              document.removeEventListener('click', onMemberModelClick, true)
             }
           }, 'dsh-tokenbank: model picker click sync')
         }
