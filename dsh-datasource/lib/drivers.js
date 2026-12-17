@@ -22,6 +22,32 @@ import { dirname } from 'node:path'
 /** Per-statement ceiling so an agent query cannot hold the pool forever. */
 const QUERY_TIMEOUT_MS = 60_000
 
+/**
+ * 固定并发上限的简单队列。pg-pool 的 connectionTimeoutMillis 除了建连,也会给
+ * "排队等空闲连接"计时;池外先按池容量排队,等待阶段就不会被误报连接超时。
+ */
+function createLimiter(limit) {
+  const waiting = []
+  let active = 0
+  function pump() {
+    while (active < limit && waiting.length > 0) {
+      const job = waiting.shift()
+      active += 1
+      Promise.resolve()
+        .then(job.task)
+        .then(job.resolve, job.reject)
+        .finally(() => {
+          active -= 1
+          pump()
+        })
+    }
+  }
+  return (task) => new Promise((resolve, reject) => {
+    waiting.push({ task, resolve, reject })
+    pump()
+  })
+}
+
 /** Quote a SQL identifier for the given kind. */
 export function quoteIdentifier(kind, name) {
   const value = String(name)
@@ -445,6 +471,7 @@ async function openPostgres(connection) {
   }
   const Pool = pg.Pool ?? pg.default?.Pool
   if (!Pool) throw new Error('pg 驱动加载失败 / failed to load the pg driver')
+  const POOL_SIZE = 2
   const pool = new Pool({
     host: connection.host,
     port: connection.port,
@@ -452,7 +479,7 @@ async function openPostgres(connection) {
     password: connection.password,
     database: connection.database,
     ssl: connection.ssl ? { rejectUnauthorized: false } : undefined,
-    max: 2,
+    max: POOL_SIZE,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 8_000,
     // 每个新连接设置语句超时上限(pg 没有按查询设置超时的选项)。用池的
@@ -471,6 +498,10 @@ async function openPostgres(connection) {
   pool.on('error', (error) => {
     console.error('dsh-datasource: postgres pool error —', error?.message ?? error)
   })
+  // 所有查询先在池外按池容量排队:pg-pool 把排队等连接也计入
+  // connectionTimeoutMillis,看板一次并发发出 20 条查询时会误报连接超时。
+  const limitQuery = createLimiter(POOL_SIZE)
+  const runQuery = (...args) => limitQuery(() => pool.query(...args))
 
   const splitTable = (table) => {
     const parts = String(table).split('.')
@@ -481,7 +512,7 @@ async function openPostgres(connection) {
     kind: 'postgres',
     async ping() {
       try {
-        await pool.query('SELECT 1')
+        await runQuery('SELECT 1')
       } catch (error) {
         // ping is the connection probe: connect failures get the actionable
         // VPN/network translation; raw driver text helps nobody here.
@@ -492,7 +523,7 @@ async function openPostgres(connection) {
     async listTables() {
       // pg_class + obj_description so the table comment (usually the Chinese
       // label) comes back in one round trip.
-      const result = await pool.query(
+      const result = await runQuery(
         `SELECT n.nspname AS schema, c.relname AS name,
                 CASE c.relkind WHEN 'v' THEN 'view' ELSE 'table' END AS type,
                 obj_description(c.oid, 'pg_class') AS comment
@@ -511,7 +542,7 @@ async function openPostgres(connection) {
     },
     async describeTable(table) {
       const { schema, name } = splitTable(table)
-      const result = await pool.query(
+      const result = await runQuery(
         `SELECT column_name AS name, data_type AS type, is_nullable AS nullable,
                 column_default AS default_value
            FROM information_schema.columns
@@ -520,7 +551,7 @@ async function openPostgres(connection) {
         [schema, name],
       )
       if (result.rows.length === 0) throw new Error(`表不存在 / table not found: ${table}`)
-      const keys = await pool.query(
+      const keys = await runQuery(
         `SELECT kcu.column_name AS name
            FROM information_schema.table_constraints tc
            JOIN information_schema.key_column_usage kcu
@@ -532,7 +563,7 @@ async function openPostgres(connection) {
       // table is fine (describe is always single-table).
       let comments = new Map()
       try {
-        const described = await pool.query(
+        const described = await runQuery(
           `SELECT a.attname AS name, col_description(a.attrelid, a.attnum) AS comment
              FROM pg_attribute a
              JOIN pg_class c ON c.oid = a.attrelid
@@ -555,12 +586,12 @@ async function openPostgres(connection) {
       return { table, schema, columns, primaryKey: [...primaryKey], rowCount: await this.countRows(table) }
     },
     async countRows(table) {
-      const result = await pool.query(`SELECT COUNT(*)::bigint AS count FROM ${quoteTable('postgres', table)}`)
+      const result = await runQuery(`SELECT COUNT(*)::bigint AS count FROM ${quoteTable('postgres', table)}`)
       return Number(result.rows[0]?.count ?? 0)
     },
     async fetchRows(table, { limit = 50, offset = 0, where } = {}) {
       const condition = where ? assertSafeWhereCondition(where) : ''
-      const result = await pool.query(
+      const result = await runQuery(
         `SELECT * FROM ${quoteTable('postgres', table)}${condition ? ` WHERE (${condition})` : ''} LIMIT $1 OFFSET $2`,
         [limit, offset],
       )
@@ -574,7 +605,7 @@ async function openPostgres(connection) {
       const value = requireSql(sql)
       if (!isSingleStatement(value)) throw new Error('只允许执行一条 SQL / only one statement is allowed')
       if (!isReadOnlySql(value)) throw new Error('db_query 只接受只读 SQL；写操作请使用 db_execute / db_query is read-only, use db_execute for writes')
-      const result = await pool.query(value)
+      const result = await runQuery(value)
       const rows = result.rows.slice(0, limit)
       return {
         columns: result.fields?.map((field) => field.name) ?? Object.keys(rows[0] ?? {}),
@@ -585,7 +616,7 @@ async function openPostgres(connection) {
     async execute(sql) {
       const value = requireSql(sql)
       const started = Date.now()
-      const result = await pool.query(value)
+      const result = await runQuery(value)
       return {
         changes: result.rowCount ?? 0,
         lastInsertRowid: null,
@@ -599,13 +630,13 @@ async function openPostgres(connection) {
       const started = Date.now()
       const wrapped = hasWriteStatement(list)
       const results = []
-      if (wrapped) await pool.query('BEGIN')
+      if (wrapped) await runQuery('BEGIN')
       try {
         for (const statement of list) {
           const one = { sql: statement, ok: true, changes: 0, lastInsertRowid: null, ms: 0 }
           const at = Date.now()
           try {
-            const result = await pool.query(statement)
+            const result = await runQuery(statement)
             one.ms = Date.now() - at
             one.changes = result.rowCount ?? 0
           } catch (error) {
@@ -613,12 +644,12 @@ async function openPostgres(connection) {
             one.ms = Date.now() - at
             one.error = error?.message ?? String(error)
             results.push(one)
-            if (wrapped) await pool.query('ROLLBACK').catch(() => {})
+            if (wrapped) await runQuery('ROLLBACK').catch(() => {})
             return { results, changed: 0, wrapped, elapsedMs: Date.now() - started }
           }
           results.push(one)
         }
-        if (wrapped) await pool.query('COMMIT')
+        if (wrapped) await runQuery('COMMIT')
         return {
           results,
           changed: results.reduce((sum, one) => sum + (Number.isFinite(one.changes) ? one.changes : 0), 0),
@@ -626,7 +657,7 @@ async function openPostgres(connection) {
           elapsedMs: Date.now() - started,
         }
       } catch (error) {
-        if (wrapped) await pool.query('ROLLBACK').catch(() => {})
+        if (wrapped) await runQuery('ROLLBACK').catch(() => {})
         throw error
       }
     },

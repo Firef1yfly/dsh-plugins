@@ -970,11 +970,17 @@ try {
     const baseFetch = globalThis.fetch
     globalThis.fetch = async (url, init) => {
       const body = JSON.parse(init.body)
-      if (!String(body.action || '').startsWith('recharge-')) return baseFetch(url, init)
+      if (!String(body.action || '').startsWith('recharge-') && body.action !== 'wordcoin-market') return baseFetch(url, init)
       calls.push(body)
       const ok = (extra) => ({ json: async () => ({ ok: true, ...extra }) })
       const fail = (error, code) => ({ json: async () => ({ ok: false, error, code }) })
-      if (body.action === 'recharge-config') return ok({ config: { packages: [{ cny_fen: 10000, credit_nano_usd: 15380000000, bonus_nano_usd: 0 }] } })
+      if (body.action === 'wordcoin-market') return ok({ market: { price_nano_usd_per_wc: 6500 } })
+      if (body.action === 'recharge-config') return ok({ config: { packages: [
+        { cny_fen: 2000, credit_nano_usd: 3076000000, bonus_nano_usd: 0 },
+        { cny_fen: 5000, credit_nano_usd: 7690000000, bonus_nano_usd: 0 },
+        { cny_fen: 10000, credit_nano_usd: 15380000000, bonus_nano_usd: 0 },
+        { cny_fen: 30000, credit_nano_usd: 46150000000, bonus_nano_usd: 0 },
+      ] } })
       if (body.action === 'recharge-create') {
         if (flow.createGate) await flow.createGate
         if (flow.createError) return fail(flow.createError)
@@ -1003,11 +1009,24 @@ try {
     let tree = view()
     assert.equal(isQrView(tree), false, '初始为套餐视图')
     assert.ok(primaryOf(tree), '套餐视图有「立即获得…TOKEN」主按钮')
-    // 默认选中 ¥100 档:只有它高亮(加粗),其余套餐不加粗
-    const tierButtons = findAll(tree, (n) => n.type === 'button' && /¥\d/.test(text(n)) && text(n) !== '取消')
-    const boldTiers = tierButtons.filter((n) => n.props.style.fontWeight === 700).map(text)
-    assert.equal(boldTiers.length, 1, '只有一个档位高亮')
-    assert.match(boldTiers[0], /¥100/, '默认高亮 ¥100 档')
+    // 默认档位每次进入轮换:首次 ¥20 → 第二次 ¥50 → 第三次 ¥100(RECHARGE_PACKAGES 顺序循环)
+    const boldTier = (t) => {
+      const tiers = findAll(t, (n) => n.type === 'button' && /¥\d/.test(text(n)) && text(n) !== '取消')
+      const bold = tiers.filter((n) => n.props.style.fontWeight === 700).map(text)
+      assert.equal(bold.length, 1, '只有一个档位高亮')
+      return bold[0]
+    }
+    const boldTierSafe = (t) => {
+      const tiers = findAll(t, (n) => n.type === 'button' && /¥\d/.test(text(n)) && text(n) !== '取消')
+      const bold = tiers.filter((n) => n.props.style.fontWeight === 700).map(text)
+      return bold.length === 1 ? bold[0] : null
+    }
+    assert.match(boldTier(tree), /¥20/, '首次进入默认高亮 ¥20 档')
+    tree = mount(); tree = view() // effect 落档后重渲染再读
+    assert.match(boldTier(tree), /¥50/, '第二次进入轮换到 ¥50 档')
+    tree = mount(); tree = view()
+    assert.match(boldTier(tree), /¥100/, '第三次进入轮换到 ¥100 档')
+    assert.match(boldTier(tree), /¥100/, '默认高亮 ¥100 档')
     flow.statuses = ['pending', 'pending'] // 先保持待支付，断言完二维码视图再放行 paid
     primaryOf(tree).props.onClick()
     await waitFor(() => mem.get('dsh-tokenbank/pending-order') === 'ORD-1', '下单后记住未完结订单')
@@ -1117,6 +1136,12 @@ try {
     assert.equal(isQrView(view()), false, '取消后创建结果到达也不进二维码视图')
     assert.equal(mem.has('dsh-tokenbank/pending-order'), false, '取消后不写续查标记')
     assert.equal(count('recharge-order'), ordersBefore, '取消后不再查单')
+
+    // 轮换回绕:计数拨到 3,第 4 次进入 ¥300、第 5 次回到第 1 档 ¥20(服务端列表只有 4 档,无 ¥500)
+    mem.set('dsh-tokenbank/recharge-picked-index', '3')
+    const boldTierText = async () => { await waitFor(() => { tree = view(); return boldTierSafe(tree) }, '轮换落档'); return boldTier(tree) }
+    tree = mount(); assert.match(await boldTierText(), /¥300/, '第 4 次进入轮换到 ¥300 档')
+    tree = mount(); assert.match(await boldTierText(), /¥20/, '第 5 次进入回到第 1 档 ¥20(列表长度取模回绕)')
 
     // 收尾:停掉残留定时器,还原全局桩
     for (const cell of hookState.get(Inline).cells) if (cell && typeof cell.cleanup === 'function') cell.cleanup()

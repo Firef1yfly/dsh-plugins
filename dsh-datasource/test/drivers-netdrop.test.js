@@ -50,7 +50,7 @@ function queryDone(tag = 'SELECT 1') {
   return Buffer.concat([stubMsg('C', cstr(tag)), stubMsg('Z', Buffer.from('I'))])
 }
 
-function createStubPg() {
+function createStubPg({ queryDelayMs = 0 } = {}) {
   const sockets = new Set()
   const queries = []
   let connectionCount = 0
@@ -78,8 +78,11 @@ function createStubPg() {
         const body = buf.subarray(5, 1 + len)
         buf = buf.subarray(1 + len)
         if (type === 'Q') {
-          queries.push(body.toString('utf8').replace(/\0+$/, ''))
-          socket.write(queryDone())
+          const sql = body.toString('utf8').replace(/\0+$/, '')
+          queries.push(sql)
+          // 只延迟业务 SELECT:建连后的 SET statement_timeout 必须立即应答。
+          if (queryDelayMs > 0 && /^select/i.test(sql)) setTimeout(() => socket.write(queryDone()), queryDelayMs)
+          else socket.write(queryDone())
         }
         // 'X'(Terminate)等其他类型一律忽略。
       }
@@ -170,6 +173,35 @@ test('pg 首条业务查询不与 onConnect 的 SET 并发(BUG-2 回归)', { ski
     assert.ok(setIndex !== -1 && selectIndex !== -1 && setIndex < selectIndex)
   } finally {
     process.off('warning', onWarning)
+    await adapter.close().catch(() => {})
+    await new Promise((resolve) => stub.close(resolve))
+  }
+})
+
+test('pg 并发查询超过池容量时不因排队误报连接超时(BUG-3 回归)', { skip: pgAvailable ? false : '本地未安装 pg,跳过' }, async () => {
+  // 与看板真实场景一致:pool max=2、connectionTimeoutMillis=8s,20 条并发
+  // 查询每条耗时 1s。修复前排在后面的 4 条等满 8s 报
+  // "timeout exceeded when trying to connect";修复后池外排队,约 10s 全部完成。
+  const stub = createStubPg({ queryDelayMs: 1000 })
+  const port = await listen(stub)
+  const adapter = await openConnection({
+    kind: 'postgres',
+    name: 'stub',
+    host: '127.0.0.1',
+    port,
+    user: 'u',
+    password: 'p',
+    database: 'd',
+    ssl: false,
+  })
+
+  try {
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => adapter.query(`select ${i} as n`)),
+    )
+    assert.equal(results.length, 20)
+    assert.equal(stub.queries.filter((sql) => /^select \d+ as n$/.test(sql)).length, 20)
+  } finally {
     await adapter.close().catch(() => {})
     await new Promise((resolve) => stub.close(resolve))
   }

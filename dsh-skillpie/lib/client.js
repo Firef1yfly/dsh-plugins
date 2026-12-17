@@ -40,12 +40,19 @@ window.__ModuleLoader__.load({
     }
     const NOTICE_TTL_MS = 6000
     const STORAGE_FLOW = 'dsh-skillpie.flow'
-    // 市场首屏缓存(sessionStorage):键带版本,过期 5 分钟。只在「无条件浏览」时写入/命中——搜索、分类等走网络
+    // 登录态/积分首屏缓存(sessionStorage):挂载即显,后台 api('me') 回来再校准
+    const STORAGE_ME = 'dsh-skillpie.me'
+    const ME_CACHE_TTL = 7 * 24 * 60 * 60 * 1000 // 超过 7 天的旧登录态不再顶上,避免长期离线后显错
+    // 市场首屏缓存(sessionStorage):键带版本,按「天」判定新鲜度(同一天内直接用,跨天后台静默刷新)。
+    // 只在「无条件浏览」时写入/命中——搜索、分类等走网络
     const STORAGE_MARKET = 'dsh-skillpie.market'
     // 「最近收录」客户端缓存:1 小时。exclude(已安装列表)变了的仍要重取,不然卸掉的技能还挂在栏里
     const STORAGE_LATEST = 'dsh-skillpie.latest'
     const LATEST_TTL = 60 * 60 * 1000
-    const MARKET_TTL = 5 * 60 * 1000
+    const marketDayKey = () => {
+      const d = new Date()
+      return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+    }
     // 会员弹窗的限时优惠倒计时:照官网的 3 天滚动周期 + 固定锚点(所有用户周期一致,归零自动重置)
     const LIMITED_PERIOD_MS = 3 * 24 * 3600 * 1000
     const LIMITED_ANCHOR = Date.UTC(2026, 0, 1)
@@ -68,6 +75,7 @@ window.__ModuleLoader__.load({
       categoryCount: '{name}({n})',
       latestTitle: '最近收录',
       featuredTitle: '精选技能',
+      featuredRefresh: '刷新精选技能',
       railPrev: '向左翻',
       railNext: '向右翻',
       invokeHint: '在对话里输入 {cmd} 调用这个技能',
@@ -282,6 +290,7 @@ window.__ModuleLoader__.load({
       categoryCount: '{name}({n})',
       latestTitle: 'Recently added',
       featuredTitle: 'Featured',
+      featuredRefresh: 'Refresh featured skills',
       railPrev: 'Scroll left',
       railNext: 'Scroll right',
       invokeHint: 'Type {cmd} in a conversation to use this skill',
@@ -793,7 +802,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
 .dsh-skillpie-doc{margin:0;padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-base);font:12px/18px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto}
 .dsh-skillpie-section-title{margin:0;font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary)}
 /* 精选技能标题:与「最近收录」标题→卡片边框 11px 对齐(section 顶贴标题,间距由标题 margin-bottom 给) */
-.dsh-skillpie-featured-head{margin-bottom:11px}
+.dsh-skillpie-featured-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}
 .dsh-skillpie-section{display:flex;flex-direction:column;gap:8px}
 .dsh-skillpie-sentinel{height:1px}
 .dsh-skillpie-list-foot{display:flex;justify-content:center;align-items:center;gap:8px;padding:16px 0 8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
@@ -1757,7 +1766,13 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
     function QuickSkillDialog({ skill: target, onClose }) {
       const [info, setInfo] = useState(null)
       const [error, setError] = useState('')
-      const [user, setUser] = useState(null)
+      // 登录态/积分先用首屏缓存顶上(主面板挂载时已写入),api('me') 回来再校准
+      const [user, setUser] = useState(() => {
+        try {
+          const parsed = JSON.parse(sessionStorage.getItem(STORAGE_ME) || 'null')
+          return parsed && typeof parsed === 'object' && parsed.user ? { user: parsed.user, expiresAt: parsed.expiresAt ?? null, loggedInAt: parsed.loggedInAt ?? null } : null
+        } catch { return null }
+      })
       const [userLoaded, setUserLoaded] = useState(false)
       const [busy, setBusy] = useState(false)
       const [done, setDone] = useState(false)
@@ -1777,7 +1792,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           .then((data) => { if (!cancelled) setInfo(data.detail || null) })
           .catch(() => { /* 详情拿不到就只显示名字和按钮 */ })
         api('me')
-          .then((data) => { if (!cancelled) { setUser(data.user ? data : null); setUserLoaded(true) } })
+          .then((data) => { if (!cancelled) { const account = data.user ? data : null; try { if (account) sessionStorage.setItem(STORAGE_ME, JSON.stringify({ at: Date.now(), user: account.user, expiresAt: account.expiresAt ?? null, loggedInAt: account.loggedInAt ?? null })) } catch { /* 存不下就算了 */ } setUser(account); setUserLoaded(true) } })
           .catch(() => { if (!cancelled) setUserLoaded(true) })
         return () => { cancelled = true }
       }, [target.normalizedName])
@@ -2008,21 +2023,38 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       })
       // 「全部」列表上一轮的结果 { key, listing }:从「我的发布」切回来时直接拿它顶上,不用再等站点
       const listingCache = useRef(null)
-      // 首屏缓存:挂载时从 sessionStorage 读一次(过期/坏数据丢弃);命中时列表立刻 ready,后台不再发请求
+      // 首屏缓存:挂载时从 sessionStorage 读一次(坏数据丢弃,跨天保留兜底);命中时列表立刻 ready
       const marketCache = useRef((() => {
         try {
           const raw = sessionStorage.getItem(STORAGE_MARKET)
           if (!raw) return null
           const parsed = JSON.parse(raw)
-          if (!parsed || parsed.v !== 2 || !Array.isArray(parsed.skills) || Date.now() - parsed.at > MARKET_TTL) return null
-          return { listing: { status: 'ready', skills: parsed.skills, nextCursor: parsed.nextCursor ?? null, totalCount: parsed.totalCount ?? 0, error: '' }, installed: Array.isArray(parsed.installed) ? parsed.installed : [] }
+          if (!parsed || parsed.v !== 3 || !Array.isArray(parsed.skills)) return null
+          return {
+            listing: { status: 'ready', skills: parsed.skills, nextCursor: parsed.nextCursor ?? null, totalCount: parsed.totalCount ?? 0, error: '' },
+            installed: Array.isArray(parsed.installed) ? parsed.installed : [],
+            day: typeof parsed.day === 'string' ? parsed.day : '',
+          }
         } catch { return null }
       })())
       const flowKey = flow ? (flow.type === 'pair' ? `pair:${flow.code}` : `pay:${flow.orderNo}`) : ''
       const detailName = view.mode === 'detail' || view.mode === 'file' ? view.name : ''
 
+      const readMeCache = () => {
+        try {
+          const parsed = JSON.parse(sessionStorage.getItem(STORAGE_ME) || 'null')
+          if (!parsed || typeof parsed !== 'object' || !parsed.user || !Number.isFinite(parsed.at) || Date.now() - parsed.at > ME_CACHE_TTL) return null
+          return { user: parsed.user, expiresAt: parsed.expiresAt ?? null, loggedInAt: parsed.loggedInAt ?? null }
+        } catch { return null }
+      }
+      const writeMeCache = (account) => {
+        try {
+          if (account && account.user) sessionStorage.setItem(STORAGE_ME, JSON.stringify({ at: Date.now(), user: account.user, expiresAt: account.expiresAt ?? null, loggedInAt: account.loggedInAt ?? null }))
+          else sessionStorage.removeItem(STORAGE_ME)
+        } catch { /* 存不下就算了 */ }
+      }
       const reloadMe = () => api('me')
-        .then((data) => setMe(data.user ? data : null))
+        .then((data) => { const account = data.user ? data : null; writeMeCache(account); setMe(account) })
         .catch(() => {})
       const loadInstalled = () => api('installed')
         .then((data) => {
@@ -2136,7 +2168,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
 
       const handleInstallError = async (error, skill) => {
         const next = { type: 'unlock', name: skill.normalizedName, title: skill.name, id: skill.id, price: skill.price }
-        if (error.code === 'UNAUTHORIZED') { setMe(null); await startPair(next); return }
+        if (error.code === 'UNAUTHORIZED') { setMe(null); writeMeCache(null); await startPair(next); return }
         if (error.code === 'NEED_PURCHASE') {
           // 账户还没回来先等它,别把已登录用户送去配对登录;没登录先登录(登录后接着弹解锁确认)
           const account = meLoadedRef.current ? me : await meTaskRef.current
@@ -2164,7 +2196,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           .then((data) => onInstalled(data.result, target.title))
           .catch((error) => {
             if (error.code === 'NEED_PURCHASE') { setUnlockTarget({ normalizedName: target.name, name: target.title, id: target.id, price: target.price }); return }
-            if (error.code === 'UNAUTHORIZED') { setMe(null); startPair(target); return }
+            if (error.code === 'UNAUTHORIZED') { setMe(null); writeMeCache(null); startPair(target); return }
             setNotice({ kind: 'error', text: error.code === 'NETWORK' ? T('errorNetwork') : error.message })
           })
       }
@@ -2213,6 +2245,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
 
       const logout = async () => {
         try { await api('logout') } catch { /* 本地照常退出 */ }
+        writeMeCache(null)
         setMe(null)
         setPurchases(null)
         setMine(false)
@@ -2224,8 +2257,10 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       useEffect(() => {
         let cancelled = false
         meLoadedRef.current = false
+        const cachedMe = readMeCache()
+        if (!cancelled && cachedMe) setMe(cachedMe) // 登录态/积分先显缓存,回来的是新数据再覆盖
         meTaskRef.current = api('me')
-          .then((data) => { const account = data.user ? data : null; if (!cancelled) setMe(account); return account })
+          .then((data) => { const account = data.user ? data : null; writeMeCache(account); if (!cancelled) setMe(account); return account })
           .catch(() => { if (!cancelled) setMe(null); return null })
           .finally(() => { if (!cancelled) meLoadedRef.current = true })
         api('categories').then((data) => { if (!cancelled) setCategories(Array.isArray(data.categories) ? data.categories : []) }).catch(() => {})
@@ -2260,24 +2295,25 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         const cached = cacheKey && listingCache.current?.key === cacheKey ? listingCache.current.listing : null
         // 首屏缓存:无条件浏览(默认排序、全部分类、无搜索)且已安装列表与缓存时一致 → 整份命中,不请求
         const unconditional = !mineOn && debounced === '' && categoryId === '' && filter === 'all' && sort === SORTS[0] && reloadKey === 0
-        const marketHit = unconditional && marketCache.current && listing.status === 'idle'
+        // 首屏缓存:无条件浏览(默认排序、全部分类、无搜索)且已安装列表与缓存时一致 → 整份命中,不再自动刷新;
+        // 翻页会把后续页累加进这份缓存,只有标题行的刷新按钮才真实重取
+        const cacheUsable = unconditional && marketCache.current && listing.status === 'idle'
           && JSON.stringify(marketCache.current.installed) === JSON.stringify(installedRef.current)
-          ? marketCache.current.listing
-          : null
+        const marketHit = cacheUsable ? marketCache.current.listing : null
         if (marketHit) {
           setListing(marketHit)
           return undefined
         }
-        if (cached) setListing({ ...cached, status: 'ready' }) // 翻页到一半的状态收成 ready
+        if (cached) { if (!marketHit) setListing({ ...cached, status: 'ready' }) } // 翻页到一半的状态收成 ready
         else {
-          setListing({ status: 'loading', skills: [], nextCursor: null, totalCount: 0, error: '' })
+          if (!marketHit) setListing({ status: 'loading', skills: [], nextCursor: null, totalCount: 0, error: '' })
           api('list', listParams())
             .then((data) => {
               if (cancelled) return
               const next = { status: 'ready', skills: Array.isArray(data.skills) ? data.skills : [], nextCursor: data.nextCursor ?? null, totalCount: data.totalCount ?? 0, error: '' }
               if (cacheKey) listingCache.current = { key: cacheKey, listing: next }
               if (unconditional) {
-                try { sessionStorage.setItem(STORAGE_MARKET, JSON.stringify({ v: 2, at: Date.now(), skills: next.skills, nextCursor: next.nextCursor, totalCount: next.totalCount, installed: installedRef.current })) } catch {}
+                try { sessionStorage.setItem(STORAGE_MARKET, JSON.stringify({ v: 3, day: marketDayKey(), skills: next.skills, nextCursor: next.nextCursor, totalCount: next.totalCount, installed: installedRef.current })) } catch {}
               }
               setListing(next)
             })
@@ -2423,6 +2459,30 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       }
 
       const moreInFlight = useRef(false)
+      // 翻到的页累加进首屏缓存(仅无条件浏览且已安装列表没变时);刷新按钮重取后缓存整份替换
+      const accumulateMarketCache = (next) => {
+        if (mineOn || debounced !== '' || categoryId !== '' || filter !== 'all' || sort !== SORTS[0] || reloadKey !== 0) return
+        if (!marketCache.current || JSON.stringify(marketCache.current.installed) !== JSON.stringify(installedRef.current)) return
+        try { sessionStorage.setItem(STORAGE_MARKET, JSON.stringify({ v: 3, day: marketDayKey(), skills: next.skills, nextCursor: next.nextCursor, totalCount: next.totalCount, installed: marketCache.current.installed })) } catch {}
+        marketCache.current = { ...marketCache.current, listing: next }
+      }
+      // 「精选技能」标题行的刷新按钮:真实重取第一页,整份替换列表与缓存(之前翻页累加的页一并丢弃)
+      const refreshFeatured = () => {
+        if (listing.status === 'loading' || listing.status === 'more') return
+        setListing((prev) => ({ ...prev, status: 'more' }))
+        api('list', listParams())
+          .then((data) => {
+            const next = { status: 'ready', skills: Array.isArray(data.skills) ? data.skills : [], nextCursor: data.nextCursor ?? null, totalCount: data.totalCount ?? 0, error: '' }
+            listingCache.current = null
+            try { sessionStorage.setItem(STORAGE_MARKET, JSON.stringify({ v: 3, day: marketDayKey(), skills: next.skills, nextCursor: next.nextCursor, totalCount: next.totalCount, installed: installedRef.current })) } catch {}
+            marketCache.current = { listing: next, installed: installedRef.current, day: marketDayKey() }
+            setListing(next)
+          })
+          .catch((error) => {
+            setListing((prev) => ({ ...prev, status: 'ready' }))
+            setNotice({ kind: 'error', text: error.code === 'NETWORK' ? T('errorNetwork') : T('errorGeneric', { error: error.message }) })
+          })
+      }
       const loadMore = () => {
         if (moreInFlight.current || listing.status !== 'ready' || !listing.nextCursor) return
         const cursor = listing.nextCursor
@@ -2430,13 +2490,16 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         setListing((prev) => ({ ...prev, status: 'more' }))
         api('list', listParams(cursor))
           .then((data) => {
-            setListing((prev) => ({
+            // 翻页状态在请求期间只可能从 ready→more(单飞守卫),闭包里的 listing.skills 就是请求前的整份
+            const next = {
               status: 'ready',
-              skills: appendUnique(prev.skills, data.skills),
+              skills: appendUnique(listing.skills, data.skills),
               nextCursor: data.nextCursor ?? null,
-              totalCount: data.totalCount ?? prev.totalCount,
+              totalCount: data.totalCount ?? listing.totalCount,
               error: '',
-            }))
+            }
+            setListing(next)
+            accumulateMarketCache(next)
           })
           .catch((error) => {
             setListing((prev) => ({ ...prev, status: 'ready' }))
@@ -2609,7 +2672,9 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         }
         // 分页列表在无条件浏览时冠以「精选技能」板块标题(与「最近收录」呼应;搜索/分类等条件下不冠名)
         body = [toolbar, categoryRow, rail,
-          ...(latestVisible ? [h('h3', { key: 'featured-head', className: 'dsh-skillpie-section-title dsh-skillpie-featured-head' }, T('featuredTitle'))] : []),
+          ...(latestVisible ? [h('div', { key: 'featured-head', className: 'dsh-skillpie-featured-head' },
+            h('h3', { className: 'dsh-skillpie-section-title' }, T('featuredTitle')),
+            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-icon', 'aria-label': T('featuredRefresh'), title: T('featuredRefresh'), disabled: listing.status === 'loading' || listing.status === 'more', onClick: refreshFeatured }, ICON_REFRESH))] : []),
           content]
       }
 

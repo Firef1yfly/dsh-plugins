@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
       redeemFailed: "兑换失败：",
       ptRedeemable: "可兑换",
       ptPending: "待结算",
-      ptReceived: "已到账",
+      ptReceived: "已结算",
       ptRedeemed: "已兑换",
       pointsUnit: "积分",
       guidesTitle: "快捷指令",
@@ -44,6 +44,8 @@ window.__ModuleLoader__.load({
       guideLink: "商品链接 / 口令",
       guideLinkDesc: "自动查可用优惠券，下单自动攒积分",
       ordersTitle: "我的订单",
+      platformTaobao: "淘宝",
+      platformJd: "京东",
       ordersEmpty: "还没有订单记录",
       ordersCount: "共 {n} 笔",
       overviewEmpty: "加载中…",
@@ -106,7 +108,7 @@ window.__ModuleLoader__.load({
       redeemFailed: "Redeem failed: ",
       ptRedeemable: "Redeemable",
       ptPending: "Pending",
-      ptReceived: "Credited",
+      ptReceived: "Settled",
       ptRedeemed: "Redeemed",
       pointsUnit: "pts",
       guidesTitle: "Quick commands",
@@ -118,6 +120,8 @@ window.__ModuleLoader__.load({
       guideLink: "Product link / code",
       guideLinkDesc: "Find coupons and earn points automatically",
       ordersTitle: "My orders",
+      platformTaobao: "Taobao",
+      platformJd: "JD",
       ordersEmpty: "No orders yet",
       ordersCount: "{n} orders",
       overviewEmpty: "Loading…",
@@ -603,7 +607,9 @@ window.__ModuleLoader__.load({
                   const rawTime = o.payTime || o.createdAt;
                   const date = rawTime ? new Date(rawTime) : null;
                   const dateText = date && !isNaN(date) ? date.toLocaleDateString() : "";
-                  const price = o.price != null && o.price !== "" ? ` · ¥${Number(o.price).toFixed(2)}` : "";
+                  const priceText = o.price != null && o.price !== "" ? `¥${Number(o.price).toFixed(2)}` : "";
+                  const platformText = o.platform === "jd" ? t("platformJd") : t("platformTaobao");
+                  const metaText = [platformText, dateText, priceText].filter(Boolean).join(" · ");
                   const pts = Number(o.rebatePoints) > 0 ? `${Number(o.rebatePoints)} ${t("pointsUnit")}` : "—";
                   const toneKind = o.tone === "ok" ? "Ok" : o.tone === "wait" ? "Warn" : o.tone === "pending" ? "Biz" : "Err";
                   const thumb = /^https?:\/\//i.test(o.img || "")
@@ -613,7 +619,7 @@ window.__ModuleLoader__.load({
                     "div",
                     { className: "cpn-order", key: o.id },
                     thumb,
-                    h("div", { className: "cpn-orderMain" }, h("div", { className: "cpn-orderTitle" }, o.title || ""), h("div", { className: "cpn-orderMeta" }, `${dateText}${price}`)),
+                    h("div", { className: "cpn-orderMain" }, h("div", { className: "cpn-orderTitle" }, o.title || ""), h("div", { className: "cpn-orderMeta" }, metaText)),
                     h("div", { className: "cpn-orderSide" }, h("div", { className: "cpn-orderPts" }, pts), h(Pill, { kind: toneKind }, o.stage || "")),
                   );
                 }),

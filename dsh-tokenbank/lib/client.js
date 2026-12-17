@@ -121,6 +121,8 @@ window.__ModuleLoader__.load({
       pairWaitingSub: '登录成功后会自动回到这里',
       pairCancel: '取消',
       pairOpenFailed: '没能自动打开浏览器，请重试',
+      pairCopyLink: '复制登录链接',
+      pairCopied: '已复制，请粘贴到浏览器打开',
       pairExpired: '登录已超时，请重新打开登录面板',
       captchaNowRequired: '登录失败次数较多，请输入图片验证码后再试。',
       email: '邮箱',
@@ -395,6 +397,8 @@ window.__ModuleLoader__.load({
       pairWaitingSub: 'You will be signed in here automatically',
       pairCancel: 'Cancel',
       pairOpenFailed: 'Could not open the browser — please try again',
+      pairCopyLink: 'Copy sign-in link',
+      pairCopied: 'Copied — paste it into your browser',
       pairExpired: 'Sign-in timed out — reopen the sign-in panel to try again',
       captchaNowRequired: 'Too many failed attempts — type the image code and try again.',
       email: 'Email',
@@ -981,9 +985,21 @@ window.__ModuleLoader__.load({
     var RECHARGE_POLL_MS = 3000
     var RECHARGE_WAIT_MS = 35 * 60 * 1000 // 订单有效期 30 分钟,留余量等服务端返回 expired
 
+    var RECHARGE_PICKED_KEY = 'dsh-tokenbank/recharge-picked-index'
+    function peekRechargePickIndex() {
+      try { return parseInt(localStorage.getItem(RECHARGE_PICKED_KEY) || '0', 10) || 0 } catch (e8) { return 0 }
+    }
+    function bumpRechargePickIndex() {
+      // 每次进入充值面板轮换一次默认档位:只在挂载 effect 里取号一次,
+      // 存原始计数(不取模),实际档位列表以服务端返回为准(可能过滤掉某些档)
+      var idx = peekRechargePickIndex()
+      try { localStorage.setItem(RECHARGE_PICKED_KEY, String(idx + 1)) } catch (e8b) {}
+      return idx
+    }
+
     function InlineRecharge(props) {
-      // 默认选中 ¥100 档(10000 分)
-      var picked = React.useState(10000)
+      // 默认档位:每次进入轮换一次(渲染体只读计数,不递增;档位列表未回来前按 RECHARGE_PACKAGES 兜底)
+      var picked = React.useState(RECHARGE_PACKAGES[peekRechargePickIndex() % RECHARGE_PACKAGES.length])
       var busy = React.useState(false)
       var err = React.useState('')
       var packs = React.useState(null) // [{fen, usd, tokens}]
@@ -1068,7 +1084,7 @@ window.__ModuleLoader__.load({
                   ],
             )
       }
-      var loadPacks = function () {
+      var loadPacks = function (pickIdx) {
         return Promise.all([api('recharge-config').catch(function () { return null }), api('wordcoin-market').catch(function () { return null })])
           .then(function (all) {
             var config = all[0] && all[0].config
@@ -1076,7 +1092,7 @@ window.__ModuleLoader__.load({
             var price = market && Number(market.price_nano_usd_per_wc) // nanoUSD / 词元
             var list = (config && Array.isArray(config.packages) ? config.packages : null)
             if (!list || !list.length || !price || price <= 0) return
-            packs[1](list.map(function (pk) {
+            var mapped = list.map(function (pk) {
               return {
                 fen: Number(pk.cny_fen),
                 usd: Number(pk.credit_nano_usd || 0) / 1e9,
@@ -1086,11 +1102,16 @@ window.__ModuleLoader__.load({
                 bonusNano: Number(pk.bonus_nano_usd || 0),
                 firstBonusTokens: Number(pk.first_bonus_tokens || 0),
               }
-            }).filter(function (pk) { return pk.fen !== 50000 }))
+            }).filter(function (pk) { return pk.fen !== 50000 })
+            packs[1](mapped)
+            // 轮换档位按实际列表对齐:本次进入选中的档若被服务端过滤掉了,
+            // 用同一计数对列表长度取模重新落档(第 5 次进入能回到第 1 档)
+            var fens = mapped.map(function (pk) { return pk.fen })
+            if (fens.length && fens.indexOf(picked[0]) < 0) picked[1](fens[pickIdx % fens.length])
           })
       }
       React.useEffect(function () {
-        loadPacks().catch(function () {})
+        loadPacks(bumpRechargePickIndex()).catch(function () {})
       }, [])
       // ---- 微信扫码支付:下单后在弹窗内展示二维码,轮询订单状态直到到账 ----
       var qr = React.useState(null) // { orderNo, fen, nodes }:已取到二维码的订单
@@ -1122,7 +1143,7 @@ window.__ModuleLoader__.load({
       var onPaid = async function () {
         clearPendingOrder()
         qr[1](null); waiting[1](''); qrFailed[1](''); err[1]('')
-        await loadPacks() // 首充到账后刷新,隐藏对应档位营销行
+        await loadPacks(peekRechargePickIndex()) // 首充到账后刷新,隐藏对应档位营销行
         if (typeof props.onPaid === 'function') props.onPaid()
       }
       // 取码最多 3 次:服务端到支付网关偶发超时(回 502),稍后重试即可恢复
@@ -3849,6 +3870,18 @@ window.__ModuleLoader__.load({
 
     /* ── auth forms ─────────────────────────────────────────────────────── */
 
+    /** 剪贴板兜底：webview 没有 navigator.clipboard 权限时用临时 textarea + execCommand 复制。 */
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      try { document.execCommand('copy') } catch (e) { /* 尽力而为 */ }
+      document.body.removeChild(ta)
+    }
+
     /** 登录等待卡片：微信登录必须在系统浏览器里完成（微信授权页的 CSP 不允许在 iframe 内回跳），
      *  所以这里只做三件事：申请配对码 → 用系统浏览器打开官网登录页(带 ?pair=<code>) → 轮询配对结果。
      *  用户在官网登录成功后服务端把会话写入配对记录，这里取走即自动登录。 */
@@ -3896,11 +3929,26 @@ window.__ModuleLoader__.load({
 
       var boxStyle = { width: '100%', boxSizing: 'border-box', padding: '14px 14px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center' }
       if (failed[0]) {
+        // 打不开浏览器时的兜底：提供「复制登录链接」按钮，让用户手动粘贴到浏览器，
+        // 避免在系统没有默认浏览器关联（Windows「找不到应用程序」）时卡死在这一步。
+        var copied = React.useState(false)
+        var pairUrl = pairCode[0] ? portalUrl + '/?pair=' + pairCode[0] : ''
+        var copyPairLink = function () {
+          if (!pairUrl) return
+          var done = function () {
+            copied[1](true)
+            window.setTimeout(function () { copied[1](false) }, 2500)
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(pairUrl).then(done, function () { fallbackCopy(pairUrl); done() })
+          } else { fallbackCopy(pairUrl); done() }
+        }
         return h('div', { style: boxStyle },
           h('div', { style: errorStyle }, t(failed[0] === 'expired' ? 'pairExpired' : 'pairOpenFailed')),
-          failed[0] === 'open'
-            ? h('button', { type: 'button', style: primaryButtonStyle, onClick: function () { failed[1](''); attempt[1](attempt[0] + 1) } }, t('retry'))
-            : h('button', { type: 'button', style: quietLinkStyleShared, onClick: props.onClose }, t('pairCancel')),
+          failed[0] === 'open' ? h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 } },
+            h('button', { type: 'button', style: quietLinkStyleShared, onClick: copyPairLink }, t(copied[0] ? 'pairCopied' : 'pairCopyLink')),
+            h('button', { type: 'button', style: primaryButtonStyle, onClick: function () { failed[1](''); attempt[1](attempt[0] + 1) } }, t('retry')),
+          ) : h('button', { type: 'button', style: quietLinkStyleShared, onClick: props.onClose }, t('pairCancel')),
         )
       }
       return h('div', { style: boxStyle },

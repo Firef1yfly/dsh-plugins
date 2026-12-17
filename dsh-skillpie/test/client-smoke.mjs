@@ -1151,6 +1151,89 @@ tree = await frame(Component)
   assert.equal(listCallsExceptLatest().length, before + 1, '回到市场页重取一次列表')
   assert.deepEqual(cardNames(), ['diagram', 'dbmate'])
 }
+/* ── 8.5 首屏缓存:命中即用、永不自动刷新;标题行刷新按钮才真实重取并替换缓存;翻页把后续页累加进缓存 ── */
+{
+  const obs0 = new Set(io.observers) // 块内 keyed 挂载留下的观察器收尾时清掉,别污染后续场景
+  const pick = SKILLS.map((s2) => s2.normalizedName).filter((n) => !scenario.installed.includes(n)).slice(0, 2)
+  const mk = (n) => SKILLS.find((s2) => s2.normalizedName === n)
+  const entry = { v: 3, day: '2020-1-1', skills: pick.map(mk), nextCursor: null, totalCount: pick.length, installed: scenario.installed.map((name) => ({ normalizedName: name, title: SKILLS.find((skill) => skill.normalizedName === name)?.name ?? name, description: '', managed: true, installedAt: now })) }
+  storage.set('dsh-skillpie.market', JSON.stringify(entry))
+  // 迷你 React 桩的同名组件共用钩子格:换 key 才是真·新挂载,useRef 才会重新读 sessionStorage
+  const mountWithKey = async (key) => {
+    tree = render(React.createElement(Component, { key }))
+    flushEffects()
+    await settle()
+    tree = render(React.createElement(Component, { key }))
+    flushEffects()
+    await settle()
+    tree = render(React.createElement(Component, { key }))
+    flushEffects()
+    await settle()
+    return render(React.createElement(Component, { key }))
+  }
+  // 命中即用:不管哪天的缓存,挂载后直接显示,不发请求
+  const before = listCallsExceptLatest().length
+  scenario.listError = true
+  tree = await mountWithKey('dc-stale')
+  assert.deepEqual(cardNames(), pick, '首屏缓存直接顶上')
+  assert.equal(listCallsExceptLatest().length, before, '命中缓存不再自动刷新(跨天也一样)')
+  assert.ok(!buttonNamed(tree, '重试'), '不会走到请求错误态')
+  scenario.listError = false
+  // 标题行刷新按钮:真实重取,列表与缓存整份替换
+  const refreshed = listCallsExceptLatest().length
+  buttonTitled(tree, dictionaries.zh.featuredRefresh).props.onClick()
+  tree = await frame(Component)
+  assert.equal(listCallsExceptLatest().length, refreshed + 1, '点刷新按钮才发真实请求')
+  const expectNames = SKILLS.filter((s2) => !scenario.installed.includes(s2.normalizedName)).map((s2) => s2.normalizedName)
+  assert.deepEqual(cardNames(), expectNames, '刷新后显示站点整页真实数据')
+  const saved = JSON.parse(storage.get('dsh-skillpie.market'))
+  assert.deepEqual(saved.skills.map((s2) => s2.normalizedName), expectNames, '刷新结果写回本地缓存')
+  assert.equal(saved.nextCursor, null, '真实刷新把之前累加的分页也一并丢弃')
+  // 翻页累加:缓存带 nextCursor,哨兵进入视口取下一页,累加结果(去重)与推进后的游标写回缓存
+  const entry2 = { v: 3, day: '2020-1-1', skills: pick.map(mk), nextCursor: 'cursor-2', totalCount: pick.length, installed: entry.installed }
+  storage.set('dsh-skillpie.market', JSON.stringify(entry2))
+  tree = await mountWithKey('dc-acc')
+  assert.deepEqual(cardNames(), pick, '累加场景:缓存先顶上')
+  const paged = listCallsExceptLatest().length
+  io.fire(true)
+  tree = await frame(Component)
+  assert.equal(listCallsExceptLatest().length, paged + 1, '哨兵触发取下一页')
+  assert.equal(listCallsExceptLatest().at(-1).cursor, 'cursor-2')
+  const saved2 = JSON.parse(storage.get('dsh-skillpie.market'))
+  assert.equal(saved2.nextCursor, null, '取完下一页后游标推进写回缓存')
+  assert.deepEqual(saved2.skills.map((s2) => s2.normalizedName), pick, '下一页与已有技能去重累加')
+  for (const o of [...io.observers]) if (!obs0.has(o)) o.disconnect()
+  // 回到无 key 的实例,后续场景接着用原来的挂载上下文
+  tree = await frame(Component)
+}
+// 登录态/积分首屏缓存:换 key 真挂载,第一帧(数据还没回来)就要显出缓存的账户
+{
+  const obs0 = new Set(io.observers)
+  const mountFresh = async (key) => {
+    tree = render(React.createElement(Component, { key }))
+    flushEffects()
+    await settle()
+    tree = render(React.createElement(Component, { key }))
+    flushEffects()
+    await settle()
+    return render(React.createElement(Component, { key }))
+  }
+  tree = await mountFresh('mecache-write')
+  const cached = JSON.parse(storage.get('dsh-skillpie.me') || 'null')
+  assert.ok(cached && cached.user, 'api(me) 成功后写登录态缓存')
+  const pointsBefore = new Intl.NumberFormat('zh').format(cached.user.skillPoints) // 页面上是千分位格式
+  // 挂载 + flush 一轮就重渲染:此时 api('me') 还没回来,页面必须已经显出缓存的积分
+  tree = render(React.createElement(Component, { key: 'mecache-read' }))
+  flushEffects()
+  tree = render(React.createElement(Component, { key: 'mecache-read' }))
+  const ptsBtn = () => findAll(tree, (n) => hasClass(n, 'dsh-skillpie-wallet-btn--points')).map(textOf).join('')
+  assert.ok(ptsBtn().includes(pointsBefore), '挂载第一帧即显缓存积分(数据未回来就先显缓存)')
+  await settle()
+  flushEffects()
+  await settle()
+  for (const o of [...io.observers]) if (!obs0.has(o)) o.disconnect()
+  tree = await frame(Component)
+}
 // 自己一个技能都没发布:专属空态
 scenario.user = { id: 'u404', username: 'jensen', displayName: 'Jensen', skillPoints: 0 }
 buttonTitled(tree, dictionaries.zh.refresh).props.onClick()
