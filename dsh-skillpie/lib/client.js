@@ -217,7 +217,6 @@ window.__ModuleLoader__.load({
       payOriginalPrefix: '原价：',
       payExpiredTag: '(已过期)',
       payValidUntil: '有效期至 {date}',
-      payMemberNote: '高级会员免费下载时作者仍获派点分成',
       payBenefitAgent: '自动开通推广代理，享推广分佣',
       payUnlimited: '不限次',
       payTimes: '{n} 次',
@@ -466,7 +465,6 @@ window.__ModuleLoader__.load({
       payOriginalPrefix: 'Original: ',
       payExpiredTag: '(expired)',
       payValidUntil: 'Valid until {date}',
-      payMemberNote: 'Authors still earn points when Premium members download for free',
       payBenefitAgent: 'Auto-enroll as affiliate and earn commission',
       payUnlimited: 'Unlimited',
       payTimes: '{n}',
@@ -781,7 +779,7 @@ window.__ModuleLoader__.load({
 .dsh-skillpie-tier-action{margin-top:auto;font-size:12px;line-height:18px;color:var(--dsw-alias-state-business-primary);font-weight:500}
 .dsh-skillpie-tier-action--disabled{color:var(--dsw-alias-label-tertiary)}
 /* 开通会员弹窗:照官网高级会员弹窗 —— 560px 白卡、居中标题(「高级」琥珀色)、普通会员灰卡、
- * 每档一张横向权益卡(左权益、右原价/限时价/开通按钮,选中档描边+淡底)、底部红色倒计时与分成说明 */
+ * 每档一张横向权益卡(左权益、右原价/限时价/开通按钮,选中档描边+淡底)、底部红色倒计时 */
 .dsh-skillpie-dialog.dsh-skillpie-dialog--member{width:min(560px,100%);border-radius:16px}
 .dsh-skillpie-member-close,.dsh-skillpie-recharge-close{position:absolute;top:16px;right:16px;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
 .dsh-skillpie-member-close:hover,.dsh-skillpie-recharge-close:hover{background:var(--dsw-alias-interactive-bg-active)}
@@ -822,7 +820,6 @@ window.__ModuleLoader__.load({
 .dsh-skillpie-member-buy:hover:not(:disabled){opacity:.9}
 .dsh-skillpie-member-buy:disabled{cursor:not-allowed;opacity:.55}
 .dsh-skillpie-member-countdown{margin-bottom:2px;font-size:13px;line-height:20px;font-weight:600;text-align:center;color:var(--dsw-alias-state-error-primary)}
-.dsh-skillpie-member-note{margin:4px 0 0;font-size:12px;line-height:18px;text-align:center;color:var(--dsw-alias-label-tertiary)}
 .dsh-skillpie-member-tier--normal{--dsh-skillpie-tier-color:var(--dsw-alias-label-tertiary);--dsh-skillpie-tier-bg:transparent;--dsh-skillpie-tier-fill:var(--dsw-alias-label-tertiary)}
 .dsh-skillpie-member-tier--gold{--dsh-skillpie-tier-color:var(--dsw-alias-state-warn-label);--dsh-skillpie-tier-bg:var(--dsw-alias-state-warn-tertiary);--dsh-skillpie-tier-fill:var(--dsw-alias-state-warn-label)}
 .dsh-skillpie-member-tier--platinum{--dsh-skillpie-tier-color:var(--dsw-alias-label-secondary);--dsh-skillpie-tier-bg:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);--dsh-skillpie-tier-fill:var(--dsw-alias-label-secondary)}
@@ -1814,7 +1811,6 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
               })),
             error ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, error) : null,
             h('div', { className: 'dsh-skillpie-member-countdown', role: 'timer' }, T('payLimitedCountdown', { time: limitedCountdownText(limitedLeft) })),
-            h('p', { className: 'dsh-skillpie-member-note' }, T('payMemberNote')),
           ]
         } else {
           // 积分充值选档页照官网弹窗(不要「派点付」切换页):居中标题 + 当前积分胶囊 + 3 列档位卡

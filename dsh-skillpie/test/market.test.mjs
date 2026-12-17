@@ -412,7 +412,7 @@ test('充值 / 会员 / 订单:下单、轮询状态、取消;未登录、无效
       if (tier === 'DIAMOND') return jsonResponse(400, { error: '有效期内不支持降级,请等待当前会员到期后再购买', code: 'DOWNGRADE_NOT_ALLOWED' })
       return jsonResponse(200, { success: true, data: { orderNo: 'MBR17000000000001234', amount: tier === 'PLATINUM' ? 50 : 49, tier, payMode: 'qrcode', payUrl: `/api/payments/pay?orderNo=MBR17000000000001234`, payQrcodeUrl: 'https://id.skillpie.cn/api/v1/payments/orders/MBR17000000000001234/qrcode.png', expiresAt: '2026-12-15T12:00:00.000Z' } })
     },
-    'GET /api/membership': jsonResponse(200, { success: true, data: { level: 'GOLD', label: '黄金会员', active: true, expiresAt: '2027-01-01T00:00:00.000Z', poolPoints: 0, maxPrice: 100, downloadQuota: 20, downloadUsedToday: 3, tiers: [] } }),
+    'GET /api/membership': jsonResponse(200, { success: true, data: { level: 'GOLD', label: '黄金会员', active: true, expiresAt: '2027-01-01T00:00:00.000Z', maxPrice: 100, downloadQuota: 20, downloadUsedToday: 3, tiers: [] } }),
     'GET /api/orders/RC1234567890123/status': jsonResponse(200, { orderNo: 'RC1234567890123', status: 'PENDING' }),
     'GET /api/orders/MBR17000000000001234/status': jsonResponse(200, { orderNo: 'MBR17000000000001234', status: 'PAID', paidAt: '2026-12-15T11:30:00.000Z', tradeNo: '4200001' }),
     'POST /api/orders/RC1234567890123/cancel': jsonResponse(200, { success: true, message: 'Order cancelled' }),

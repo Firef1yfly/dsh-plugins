@@ -945,7 +945,7 @@ tree = await frame(Component)
   assert.equal(findAll(dialog, (n) => hasClass(n, 'dsh-skillpie-dialog-foot')).length, 0, '会员选档页不再有底部按钮栏')
   assert.equal(findAll(dialog, (n) => hasClass(n, 'dsh-skillpie-dialog-head')).length, 0, '不再有标准弹窗头')
   const dialogText = textOf(dialog)
-  for (const expected of ['高级会员', '一次开通，全年无忧', '今日免费下载已用 0/5 次', '普通会员', '当前档位', '每日免费下载 5 次', '免费', '每日免费下载 20 次', '任意 100 积分以内的技能免费下载', '任意 300 积分以内的技能免费下载', '任意价格的技能免费下载', '每日免费下载 不限次', '自动开通推广代理，享推广分佣', '原价：¥99/年', '限时', '¥49/年', '开通 ¥49/年', '高级会员免费下载时作者仍获派点分成']) {
+  for (const expected of ['高级会员', '一次开通，全年无忧', '今日免费下载已用 0/5 次', '普通会员', '当前档位', '每日免费下载 5 次', '免费', '每日免费下载 20 次', '任意 100 积分以内的技能免费下载', '任意 300 积分以内的技能免费下载', '任意价格的技能免费下载', '每日免费下载 不限次', '自动开通推广代理，享推广分佣', '原价：¥99/年', '限时', '¥49/年', '开通 ¥49/年']) {
     assert.ok(dialogText.includes(expected), `官网文案/结构:${expected}`)
   }
   assert.ok(!dialogText.includes('智能克隆'), '权益行照官网,不再显示克隆次数')
