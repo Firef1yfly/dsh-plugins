@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "TokenBank Free Models",
-    "description": "DSH free-model plugin: Use free models in one click, auto-updated with zero config; register for a free API key with a $5 credit; token trading, daily check-in, share-to-earn tokens, and credential deposits (idle temporary quota converts to permanent balance). TokenBank website: https://bank.skillpie.cn."
+    "description": "DSH free-model plugin: Use free models in one click, auto-updated with zero config; register for a free API key with a $5 credit (signup credit valid for 14 days; first-hosting and recharge bonuses do not auto-expire); token trading, daily check-in, share-to-earn tokens, and credential deposits (idle temporary quota converts to permanent balance). TokenBank website: https://bank.skillpie.cn."
   },
   "probeFailed": "This API key does not work upstream",
   "probeInconclusive": "Upstream probe inconclusive; deposited anyway",
