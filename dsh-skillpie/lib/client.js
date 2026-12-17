@@ -101,6 +101,11 @@ window.__ModuleLoader__.load({
       memberTitle: '高级会员',
       points: '积分',
       pointsTitle: '积分充值',
+      checkIn: '签到领积分',
+      checkInDoneTitle: '已签到',
+      checkInAlready: '今天已经签到过了',
+      checkInSuccess: '签到成功!获得{points}积分',
+      checkInFailed: '签到失败,请稍后重试',
       loggedIn: '{name}',
       loading: '加载中…',
       loadMore: '加载更多',
@@ -183,7 +188,37 @@ window.__ModuleLoader__.load({
       payBonus: '赠送 {n} 积分',
       payPerYear: '/年',
       payBenefits: '每日免费下载 {download},智能克隆 {clone}',
-      payBenefitAgent: '含智能体授权',
+      payRechargeTitleLead: '积分',
+      payRechargeTitleTail: '充值',
+      payRechargeBalanceLabel: '当前积分:',
+      payRechargeDue: '应付金额',
+      payRechargeGain: '获得 {points} 积分',
+      payRechargeBonusNote: '含赠送 {bonus} 积分',
+      payRechargePayNow: '立即支付',
+      payRechargePaying: '正在支付...',
+      payRechargeAuto: '微信支付 · 支付完成后自动到账',
+      payRechargeSafe: '安全支付',
+      payRechargeInstant: '即时到账',
+      payRechargeNeverExpire: '永不过期',
+      payRechargeBonusTag: '赠{bonus}',
+      payMemberTitleLead: '高级',
+      payMemberTitleTail: '会员',
+      payMemberSubtitle: '一次开通，全年无忧',
+      payUsage: '今日免费下载已用 {used}/{quota} 次',
+      payUsageUnlimited: '今日免费下载不限次',
+      payNormalMember: '普通会员',
+      payFreeQuota: '每日免费下载 5 次',
+      payCurrentTierBadge: '当前档位',
+      payTierCurrent: '当前',
+      payFreePrice: '免费',
+      payBenefitDownload: '每日免费下载 {quota}',
+      payBenefitMaxPrice: '任意 {price} 积分以内的技能免费下载',
+      payBenefitAllPrice: '任意价格的技能免费下载',
+      payOriginalPrefix: '原价：',
+      payExpiredTag: '(已过期)',
+      payValidUntil: '有效期至 {date}',
+      payMemberNote: '高级会员免费下载时作者仍获派点分成',
+      payBenefitAgent: '自动开通推广代理，享推广分佣',
       payUnlimited: '不限次',
       payTimes: '{n} 次',
       payActionOpen: '开通 ¥{price}{perYear}',
@@ -194,7 +229,7 @@ window.__ModuleLoader__.load({
       payCurrent: '当前:{label},有效期至 {date}',
       payCurrentExpired: '当前:{label},已到期',
       payLimitedBadge: '限时',
-      payLimitedCountdown: '限时优惠倒计时:{time}',
+      payLimitedCountdown: '限时优惠倒计时：{time}',
       payScanTitle: '微信扫一扫付款',
       payScanHint: '请使用微信扫一扫,扫描二维码完成支付',
       payScanDone: '打开微信「扫一扫」完成支付',
@@ -316,6 +351,11 @@ window.__ModuleLoader__.load({
       memberTitle: 'Premium membership',
       points: 'Points',
       pointsTitle: 'Top up points',
+      checkIn: 'Earn points',
+      checkInDoneTitle: 'Checked in',
+      checkInAlready: 'Already checked in today',
+      checkInSuccess: 'Checked in! Got {points} points',
+      checkInFailed: 'Check-in failed. Please try again later',
       loggedIn: '{name}',
       loading: 'Loading…',
       loadMore: 'Load more',
@@ -397,7 +437,37 @@ window.__ModuleLoader__.load({
       payBonus: '+{n} bonus',
       payPerYear: '/yr',
       payBenefits: '{download} free downloads/day, {clone} clones',
-      payBenefitAgent: 'Incl. agent grant',
+      payRechargeTitleLead: 'Top up ',
+      payRechargeTitleTail: 'Points',
+      payRechargeBalanceLabel: 'Balance:',
+      payRechargeDue: 'Amount due',
+      payRechargeGain: 'Get {points} pts',
+      payRechargeBonusNote: 'Includes {bonus} bonus pts',
+      payRechargePayNow: 'Pay now',
+      payRechargePaying: 'Paying...',
+      payRechargeAuto: 'WeChat Pay · Credited automatically after payment',
+      payRechargeSafe: 'Secure payment',
+      payRechargeInstant: 'Instant credit',
+      payRechargeNeverExpire: 'Never expires',
+      payRechargeBonusTag: '+{bonus} bonus',
+      payMemberTitleLead: 'Premium ',
+      payMemberTitleTail: 'Membership',
+      payMemberSubtitle: 'One membership, worry-free all year',
+      payUsage: '{used}/{quota} free downloads used today',
+      payUsageUnlimited: 'Unlimited free downloads today',
+      payNormalMember: 'Free member',
+      payFreeQuota: '5 free downloads per day',
+      payCurrentTierBadge: 'Current plan',
+      payTierCurrent: 'Current',
+      payFreePrice: 'Free',
+      payBenefitDownload: '{quota} free downloads per day',
+      payBenefitMaxPrice: 'Free download of skills up to {price} pts',
+      payBenefitAllPrice: 'Free download of any priced skill',
+      payOriginalPrefix: 'Original: ',
+      payExpiredTag: '(expired)',
+      payValidUntil: 'Valid until {date}',
+      payMemberNote: 'Authors still earn points when Premium members download for free',
+      payBenefitAgent: 'Auto-enroll as affiliate and earn commission',
       payUnlimited: 'Unlimited',
       payTimes: '{n}',
       payActionOpen: 'Subscribe ¥{price}{perYear}',
@@ -687,6 +757,11 @@ window.__ModuleLoader__.load({
 .dsh-skillpie-wallet-btn--points.dsh-skillpie-wallet-btn--live{cursor:pointer;transition:background .2s ease}
 @media (hover:hover){.dsh-skillpie-wallet-btn--points.dsh-skillpie-wallet-btn--live:hover{background:var(--dsw-alias-interactive-bg-hover)}}
 .dsh-skillpie-wallet-icon{flex:none}
+/* 「签到领积分」:照官网头部签到按钮(绿色日历图标 + 白底细绿边胶囊;外框与钱包胶囊一样高 28px) */
+.dsh-skillpie-signin-btn{display:inline-flex;align-items:center;gap:4px;flex:none;height:28px;padding:0 10px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-success-primary) 30%,transparent);border-radius:999px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-state-success-primary);cursor:pointer;font:inherit;font-size:12px;line-height:1;transition:background .2s ease}
+@media (hover:hover){.dsh-skillpie-signin-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dsh-skillpie-signin-btn:disabled{cursor:default;opacity:.7}
+.dsh-skillpie-signin-icon{flex:none}
 /* 充值 / 会员弹窗:档位卡(三列网格,窄屏单列)+ 付款页(二维码居中,金额与状态在右侧) */
 .dsh-skillpie-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:640px){.dsh-skillpie-tiers{grid-template-columns:1fr}}
@@ -705,6 +780,101 @@ window.__ModuleLoader__.load({
 .dsh-skillpie-tier-benefits{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dsh-skillpie-tier-action{margin-top:auto;font-size:12px;line-height:18px;color:var(--dsw-alias-state-business-primary);font-weight:500}
 .dsh-skillpie-tier-action--disabled{color:var(--dsw-alias-label-tertiary)}
+/* 开通会员弹窗:照官网高级会员弹窗 —— 560px 白卡、居中标题(「高级」琥珀色)、普通会员灰卡、
+ * 每档一张横向权益卡(左权益、右原价/限时价/开通按钮,选中档描边+淡底)、底部红色倒计时与分成说明 */
+.dsh-skillpie-dialog.dsh-skillpie-dialog--member{width:min(560px,100%);border-radius:16px}
+.dsh-skillpie-member-close,.dsh-skillpie-recharge-close{position:absolute;top:16px;right:16px;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
+.dsh-skillpie-member-close:hover,.dsh-skillpie-recharge-close:hover{background:var(--dsw-alias-interactive-bg-active)}
+.dsh-skillpie-dialog-body.dsh-skillpie-member-body{gap:0;padding:24px;overflow-y:auto}
+.dsh-skillpie-member-title{margin:0 0 8px;font-size:22px;line-height:30px;font-weight:700;text-align:center;color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-member-title-lead{color:var(--dsw-alias-state-warn-primary)}
+.dsh-skillpie-member-subtitle{margin:0 0 12px;font-size:13px;line-height:20px;text-align:center;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-member-usage{margin:-8px 0 16px;font-size:12px;line-height:18px;text-align:center;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-member-usage--full{color:var(--dsw-alias-state-error-primary)}
+.dsh-skillpie-member-current{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 16px;padding:10px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:13px;line-height:20px}
+.dsh-skillpie-member-current-name{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.dsh-skillpie-member-current-date{color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-member-expired{color:var(--dsw-alias-state-error-primary)}
+.dsh-skillpie-member-list{display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
+.dsh-skillpie-member-card{display:flex;align-items:center;gap:12px;box-sizing:border-box;padding:14px 16px;border:2px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base);cursor:pointer;transition:border-color .2s,background .2s}
+.dsh-skillpie-member-card:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+.dsh-skillpie-member-card--active{border-color:var(--dsh-skillpie-tier-color,var(--dsw-alias-border-l2));background:var(--dsh-skillpie-tier-bg,transparent)}
+.dsh-skillpie-member-card--normal{margin-bottom:12px;padding:12px 16px;background:var(--dsw-alias-bg-layer-2);cursor:default}
+.dsh-skillpie-member-card-main{flex:1;min-width:0}
+.dsh-skillpie-member-card-head{display:flex;align-items:center;gap:8px}
+.dsh-skillpie-member-crown-wrap{display:inline-flex;flex:none;color:var(--dsh-skillpie-tier-color,var(--dsw-alias-label-tertiary))}
+.dsh-skillpie-member-card-name{font-size:15px;line-height:22px;font-weight:700;color:var(--dsh-skillpie-tier-color,var(--dsw-alias-label-secondary))}
+.dsh-skillpie-member-card--normal .dsh-skillpie-member-card-name{color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-member-current-badge{flex:none;padding:1px 6px;border-radius:8px;background:var(--dsh-skillpie-tier-color,var(--dsw-alias-label-tertiary));color:var(--dsw-alias-label-primary-foreground);font-size:11px;line-height:16px}
+.dsh-skillpie-member-benefit{display:flex;align-items:center;gap:4px;margin-top:2px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-member-benefit--off{color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-member-check{flex:none;color:var(--dsw-alias-state-success-primary)}
+.dsh-skillpie-member-cross{flex:none;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-member-card-side{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.dsh-skillpie-member-free{font-size:16px;line-height:24px;font-weight:700;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-member-original{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-member-original s{text-decoration:line-through}
+.dsh-skillpie-member-price-line{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.dsh-skillpie-member-limited{padding:1px 6px;border-radius:8px;background:var(--dsw-alias-state-error-tertiary);color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px;font-weight:600}
+.dsh-skillpie-member-price{font-size:18px;line-height:24px;font-weight:700;color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-member-price>small{font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-member-buy{margin-top:6px;padding:6px 14px;border:0;border-radius:8px;background:var(--dsh-skillpie-tier-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:13px;line-height:18px;font-weight:600;cursor:pointer;white-space:nowrap}
+.dsh-skillpie-member-buy:hover:not(:disabled){opacity:.9}
+.dsh-skillpie-member-buy:disabled{cursor:not-allowed;opacity:.55}
+.dsh-skillpie-member-countdown{margin-bottom:2px;font-size:13px;line-height:20px;font-weight:600;text-align:center;color:var(--dsw-alias-state-error-primary)}
+.dsh-skillpie-member-note{margin:4px 0 0;font-size:12px;line-height:18px;text-align:center;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-member-tier--normal{--dsh-skillpie-tier-color:var(--dsw-alias-label-tertiary);--dsh-skillpie-tier-bg:transparent;--dsh-skillpie-tier-fill:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-member-tier--gold{--dsh-skillpie-tier-color:var(--dsw-alias-state-warn-label);--dsh-skillpie-tier-bg:var(--dsw-alias-state-warn-tertiary);--dsh-skillpie-tier-fill:var(--dsw-alias-state-warn-label)}
+.dsh-skillpie-member-tier--platinum{--dsh-skillpie-tier-color:var(--dsw-alias-label-secondary);--dsh-skillpie-tier-bg:color-mix(in srgb,var(--dsw-alias-label-secondary) 12%,transparent);--dsh-skillpie-tier-fill:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-member-tier--diamond{--dsh-skillpie-tier-color:var(--dsw-alias-state-business-primary);--dsh-skillpie-tier-bg:var(--dsw-alias-state-business-tertiary);--dsh-skillpie-tier-fill:var(--dsw-alias-state-business-primary)}
+@media (max-width:480px){.dsh-skillpie-member-card{flex-wrap:wrap}.dsh-skillpie-member-card-side{margin-left:auto}}
+
+/* 积分充值弹窗:照官网充值弹窗(不要「派点付」)—— 550px、居中标题「积分」琥珀色、当前积分渐变胶囊、
+ * 3 列档位卡(赠积分橙标/角标红标/选中蓝框打勾/底部性价比进度条)、应付金额与「获得 N 积分」支付卡、底部三项保障 */
+.dsh-skillpie-dialog.dsh-skillpie-dialog--recharge{width:min(550px,100%);border-radius:16px;background:linear-gradient(180deg,var(--dsw-alias-bg-layer-2),var(--dsw-alias-bg-overlay))}
+.dsh-skillpie-dialog-body.dsh-skillpie-recharge-body{gap:0;padding:24px 24px 18px;overflow-y:auto}
+.dsh-skillpie-recharge-title{margin:0 0 16px;font-size:24px;line-height:32px;font-weight:700;text-align:center;color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-recharge-title-lead{color:var(--dsw-alias-state-warn-primary)}
+.dsh-skillpie-recharge-balance{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;margin:0 auto 20px;padding:8px 16px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-success-primary) 28%,transparent);border-radius:20px;background:linear-gradient(135deg,color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent),color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent))}
+.dsh-skillpie-recharge-balance-label{font-size:14px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-recharge-balance-value{font-size:20px;line-height:26px;font-weight:700;color:var(--dsw-alias-state-warn-primary);font-variant-numeric:tabular-nums}
+.dsh-skillpie-recharge-point-icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.dsh-skillpie-recharge-point-icon>svg{width:100%;height:100%}
+.dsh-skillpie-recharge-point-icon--lg{width:24px;height:24px}
+.dsh-skillpie-recharge-point-icon--md{width:24px;height:24px}
+.dsh-skillpie-recharge-point-icon--sm{width:16px;height:16px}
+.dsh-skillpie-recharge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.dsh-skillpie-recharge-pkg{position:relative;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;padding:32px 12px 20px;border:2px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base);cursor:pointer;transition:border-color .2s,background .2s,box-shadow .2s;outline:none;overflow:hidden}
+.dsh-skillpie-recharge-pkg:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 55%,var(--dsw-alias-border-l2))}
+.dsh-skillpie-recharge-pkg:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+.dsh-skillpie-recharge-pkg--selected{border-color:var(--dsw-alias-state-business-primary);background:linear-gradient(135deg,color-mix(in srgb,var(--dsw-alias-state-business-primary) 10%,var(--dsw-alias-bg-base)),var(--dsw-alias-bg-base));box-shadow:0 4px 14px color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent)}
+.dsh-skillpie-recharge-pkg-badge{position:absolute;top:8px;padding:1px 7px;border-radius:8px;color:white;font-size:11px;line-height:16px;font-weight:600;white-space:nowrap}
+.dsh-skillpie-recharge-pkg-badge--bonus{left:8px;background:linear-gradient(135deg,var(--dsw-alias-state-warn-label),var(--dsw-alias-state-warn-primary))}
+.dsh-skillpie-recharge-pkg-badge--badge{right:8px;background:linear-gradient(135deg,var(--dsw-alias-state-error-primary),color-mix(in srgb,var(--dsw-alias-state-error-primary) 78%,black))}
+.dsh-skillpie-recharge-pkg-check{position:absolute;top:8px;right:8px;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--dsw-alias-state-business-primary);color:white}
+.dsh-skillpie-recharge-pkg-check>svg{width:12px;height:12px;color:white}
+.dsh-skillpie-recharge-pkg-points{display:inline-flex;align-items:center;gap:4px;font-size:22px;line-height:28px;font-weight:700;color:var(--dsw-alias-state-warn-primary);font-variant-numeric:tabular-nums}
+.dsh-skillpie-recharge-pkg-price{margin-top:4px;font-size:16px;line-height:22px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-recharge-pkg-bar{position:relative;display:block;width:100%;height:6px;margin-top:14px;border-radius:3px;background:var(--dsw-alias-interactive-bg-hover);overflow:hidden}
+.dsh-skillpie-recharge-pkg-bar-fill{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--dsw-alias-state-success-primary),var(--dsw-alias-state-business-primary))}
+.dsh-skillpie-recharge-paycard{box-sizing:border-box;padding:14px 18px 12px;border:2px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base)}
+.dsh-skillpie-recharge-due-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.dsh-skillpie-recharge-due-label{font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-recharge-due{margin-top:2px;font-size:32px;line-height:38px;font-weight:700;color:var(--dsw-alias-state-error-primary);font-variant-numeric:tabular-nums}
+.dsh-skillpie-recharge-due>span{margin-right:2px;font-size:18px;font-weight:600}
+.dsh-skillpie-recharge-gain-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding-top:2px}
+.dsh-skillpie-recharge-gain{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-state-business-primary);font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
+.dsh-skillpie-recharge-bonus-note{font-size:12px;line-height:17px;color:var(--dsw-alias-state-warn-label)}
+.dsh-skillpie-recharge-pay-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px 20px;border:0;border-radius:10px;background:linear-gradient(135deg,color-mix(in srgb,var(--dsw-alias-state-business-primary) 82%,white),var(--dsw-alias-state-business-primary));color:white;font:inherit;font-size:16px;line-height:22px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px color-mix(in srgb,var(--dsw-alias-state-business-primary) 28%,transparent)}
+.dsh-skillpie-recharge-pay-btn:hover:not(:disabled){filter:brightness(1.06)}
+.dsh-skillpie-recharge-pay-btn:disabled{cursor:not-allowed;opacity:.6}
+.dsh-skillpie-recharge-auto{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-recharge-info-icon{flex:none}
+.dsh-skillpie-recharge-assurance{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 24px;margin-top:16px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-recharge-assurance-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dsh-skillpie-recharge-assurance-icon{flex:none;color:var(--dsw-alias-state-business-primary)}
+.dsh-skillpie-recharge-loading{display:flex;align-items:center;justify-content:center;gap:8px;margin:24px 0;text-align:center}
+@media (max-width:480px){.dsh-skillpie-recharge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* 付款页照官网 pay 页的版式:单列居中 —— 标题 → 大号金额 → 二维码白卡片 → 扫码提示 → 状态;
  * 订单号/有效期收成一行小字,操作只留「暂不支付(保留订单)」与次要的「取消订单」 */
 .dsh-skillpie-pay{display:flex;gap:24px;align-items:stretch}
@@ -879,9 +1049,36 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
     const ICON_UNLOCK = h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'aria-hidden': 'true' },
       h('rect', { x: 3, y: 7, width: 10, height: 7, rx: 1.5 }),
       h('path', { d: 'M5.5 7V4.5a2.5 2.5 0 0 1 5 0', strokeLinecap: 'round' }))
+    const ICON_CALENDAR = h('svg', { className: 'dsh-skillpie-signin-icon', width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+      h('rect', { x: 3, y: 4, width: 18, height: 18, rx: 2, ry: 2 }),
+      h('line', { x1: 16, y1: 2, x2: 16, y2: 6 }),
+      h('line', { x1: 8, y1: 2, x2: 8, y2: 6 }),
+      h('line', { x1: 3, y1: 10, x2: 21, y2: 10 }))
     const ICON_CROWN = h('svg', { className: 'dsh-skillpie-wallet-icon', width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
       h('path', { d: 'M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-1.6 10H4.6L3 8z', fill: 'currentColor' }),
       h('rect', { x: 4.6, y: 18.6, width: 14.8, height: 2.2, rx: 1.1, fill: 'currentColor' }))
+    // 会员弹窗(照官网):普通会员的灰色皇冠、权益行的绿色对勾与灰色叉号
+    const ICON_MEMBER_CROWN = h('svg', { className: 'dsh-skillpie-member-crown', width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
+      h('path', { d: 'M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-1.6 10H4.6L3 8z', fill: 'currentColor' }),
+      h('rect', { x: 4.6, y: 18.6, width: 14.8, height: 2.2, rx: 1.1, fill: 'currentColor' }),
+      h('circle', { cx: 12, cy: 13.5, r: 1.6, fill: 'var(--dsw-alias-bg-overlay)', opacity: '0.85' }))
+    const ICON_BENEFIT_CHECK = h('svg', { className: 'dsh-skillpie-member-check', width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+      h('polyline', { points: '20 6 9 17 4 12' }))
+    const ICON_BENEFIT_CROSS = h('svg', { className: 'dsh-skillpie-member-cross', width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+      h('line', { x1: 18, y1: 6, x2: 6, y2: 18 }),
+      h('line', { x1: 6, y1: 6, x2: 18, y2: 18 }))
+    const ICON_INFO = h('svg', { className: 'dsh-skillpie-recharge-info-icon', width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+      h('circle', { cx: 12, cy: 12, r: 10 }),
+      h('line', { x1: 12, y1: 16, x2: 12, y2: 12 }),
+      h('line', { x1: 12, y1: 8, x2: 12.01, y2: 8 }))
+    const ICON_SHIELD = h('svg', { className: 'dsh-skillpie-recharge-assurance-icon', width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+      h('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }),
+      h('path', { d: 'M9 12l2 2 4-4' }))
+    const ICON_CLOCK = h('svg', { className: 'dsh-skillpie-recharge-assurance-icon', width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+      h('circle', { cx: 12, cy: 12, r: 10 }),
+      h('polyline', { points: '12 6 12 12 16 14' }))
+    const ICON_STAR = h('svg', { className: 'dsh-skillpie-recharge-assurance-icon', width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+      h('polygon', { points: '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2' }))
     const ICON_POINTS = h('svg', { className: 'dsh-skillpie-wallet-icon', width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
       h('circle', { cx: 12, cy: 12, r: 10, fill: '#f59e0b' }),
       h('path', { d: 'M15.2 8.6c-.5-.9-1.6-1.4-3.2-1.4-1.9 0-3.1.8-3.1 2.1 0 1.2 1 1.7 2.8 2.1l1.2.3c1.2.3 1.6.6 1.6 1.2 0 .8-.8 1.3-2.1 1.3-1.4 0-2.3-.5-2.8-1.5l-1.6.9c.7 1.3 2 2 4.4 2 2.3 0 3.7-1 3.7-2.6 0-1.2-.8-1.8-2.8-2.2l-1.3-.3c-1.1-.3-1.5-.5-1.5-1.1 0-.7.7-1.1 1.8-1.1 1.1 0 1.9.4 2.3 1.2l1.6-.9zM12.9 6h-1.8v2h1.8V6zm0 10h-1.8v2h1.8v-2z', fill: '#fff' }))
@@ -1468,13 +1665,14 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         window.addEventListener('focus', onFocus)
         return () => { cancelled = true; if (timer) clearTimeout(timer); window.removeEventListener('focus', onFocus) }
       }, [payState, order?.orderNo])
-      const submit = async () => {
+      const submit = async (tier) => {
         setError('')
         setQrBroken(false)
         setPayState('creating')
         const current = ++seq.current
+        const chosenTier = tier || selected
         try {
-          const data = isMember ? await api('membership-create', { tier: selected }) : await api('recharge-create', { packageId: selected })
+          const data = isMember ? await api('membership-create', { tier: chosenTier }) : await api('recharge-create', { packageId: selected })
           if (current !== seq.current) return
           const entry = { type: 'pay', mode, orderNo: data.order.orderNo, order: data.order, startedAt: Date.now() }
           setFlowEntry(entry)
@@ -1520,67 +1718,175 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       if (step === 'choose') {
         if (isMember) {
           const list = tiers || Object.entries(MEMBERSHIP_TIERS_FALLBACK).map(([tier, item]) => ({ tier, ...item }))
+          // 权益行:照官网——每日免费下载、可免费下载的技能价格上限、推广代理(白金/钻石)
+          const benefitsOf = (item) => {
+            const rows = []
+            const quota = item.downloadQuota
+            rows.push(quota === null || quota === undefined
+              ? T('payBenefitDownload', { quota: T('payUnlimited') })
+              : T('payBenefitDownload', { quota: T('payTimes', { n: quota }) }))
+            const limit = item.maxPrice === undefined
+              ? ({ GOLD: 100, PLATINUM: 300, DIAMOND: null })[item.tier]
+              : item.maxPrice
+            rows.push(limit === null || limit === undefined
+              ? T('payBenefitAllPrice')
+              : T('payBenefitMaxPrice', { price: limit }))
+            if (item.agentGrant) rows.push(T('payBenefitAgent'))
+            return rows
+          }
+          // 站点没回额度字段时不显示用量行(别把 undefined 当成「不限次」)
+          const quotaKnown = membership && membership.downloadQuota !== undefined
+          const memberUsage = quotaKnown
+            ? membership.downloadQuota === null
+              ? T('payUsageUnlimited')
+              : T('payUsage', { used: Number(membership.downloadUsedToday) || 0, quota: membership.downloadQuota })
+            : ''
+          const usageFull = quotaKnown && membership.downloadQuota !== null && Number(membership.downloadUsedToday) >= Number(membership.downloadQuota)
+          const hasLevel = Boolean(membership && String(membership.level ?? '') !== '' && String(membership.level ?? '').toUpperCase() !== 'NONE')
           content = [
+            h('h2', { id: 'dsh-skillpie-pay-title', className: 'dsh-skillpie-member-title' },
+              h('span', { className: 'dsh-skillpie-member-title-lead' }, T('payMemberTitleLead')),
+              T('payMemberTitleTail')),
+            h('p', { className: 'dsh-skillpie-member-subtitle' }, T('payMemberSubtitle')),
             membership === undefined
-              ? h('p', { className: 'dsh-skillpie-muted' }, SPINNER, T('payLoading'))
-              : h('p', { className: 'dsh-skillpie-muted' }, currentLevel
-                ? T('payCurrent', { label: membership.label || currentLevel, date: new Date(membership.expiresAt).toLocaleDateString() })
-                : levelOf(membership) ? T('payCurrentExpired', { label: membership.label || levelOf(membership) }) : null),
-            h('div', { className: 'dsh-skillpie-tiers', role: 'radiogroup', 'aria-label': title },
+              ? h('p', { className: 'dsh-skillpie-member-usage' }, SPINNER, T('payLoading'))
+              : memberUsage
+                ? h('p', { className: `dsh-skillpie-member-usage${usageFull ? ' dsh-skillpie-member-usage--full' : ''}` }, memberUsage)
+                : null,
+            // 已开通/已过期的档位状态条:照官网的灰底小条
+            hasLevel
+              ? h('div', { className: 'dsh-skillpie-member-current' },
+                  h('span', { className: 'dsh-skillpie-member-current-name' },
+                    h('span', { className: `dsh-skillpie-member-crown-wrap dsh-skillpie-member-tier--${String(membership.level).toLowerCase()}` }, ICON_MEMBER_CROWN),
+                    membership.label || membership.level,
+                    membership.active ? null : h('span', { className: 'dsh-skillpie-member-expired' }, T('payExpiredTag'))),
+                  h('span', { className: 'dsh-skillpie-member-current-date' },
+                    membership.expiresAt ? T('payValidUntil', { date: new Date(membership.expiresAt).toLocaleDateString() }) : ''))
+              : null,
+            // 普通会员对比卡(灰色,不可购买);常驻渲染,会员状态回来前先不带「当前档位」徽标
+            h('div', { className: 'dsh-skillpie-member-card dsh-skillpie-member-card--normal' },
+              h('div', { className: 'dsh-skillpie-member-card-main' },
+                h('div', { className: 'dsh-skillpie-member-card-head' },
+                  h('span', { className: 'dsh-skillpie-member-crown-wrap dsh-skillpie-member-tier--normal' }, ICON_MEMBER_CROWN),
+                  h('span', { className: 'dsh-skillpie-member-card-name' }, T('payNormalMember')),
+                  membership !== undefined && !currentLevel ? h('span', { className: 'dsh-skillpie-member-current-badge' }, T('payCurrentTierBadge')) : null),
+                h('div', { className: 'dsh-skillpie-member-benefit dsh-skillpie-member-benefit--off' }, ICON_BENEFIT_CROSS, T('payFreeQuota'))),
+              h('div', { className: 'dsh-skillpie-member-card-side' },
+                h('span', { className: 'dsh-skillpie-member-free' }, T('payFreePrice')))),
+            h('div', { className: 'dsh-skillpie-member-list', role: 'radiogroup', 'aria-label': title },
               list.map((item) => {
                 const rank = tierRank[item.tier] || 0
                 const action = tierAction(item)
                 const active = selected === item.tier || (!selected && rank === 1)
-                return h('button', {
+                const tierKey = String(item.tier || '').toLowerCase()
+                const isCurrent = currentLevel === item.tier
+                return h('div', {
                   key: item.tier,
-                  type: 'button',
-                  className: `dsh-skillpie-tier${active ? ' dsh-skillpie-tier--active' : ''}`,
+                  className: `dsh-skillpie-member-card dsh-skillpie-member-tier--${tierKey}${active ? ' dsh-skillpie-member-card--active' : ''}`,
                   role: 'radio',
                   'aria-checked': active ? 'true' : 'false',
                   'data-tier': item.tier,
-                  disabled: action.disabled,
+                  tabIndex: 0,
                   onClick: () => setSelected(item.tier),
+                  onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(item.tier) } },
                 },
-                  h('span', { className: 'dsh-skillpie-tier-name' }, item.label || item.tier),
-                  h('span', { className: 'dsh-skillpie-tier-priceline' },
-                    isMember && Number(item.originalPrice) > Number(item.price)
-                      ? h('span', { className: 'dsh-skillpie-tier-limited' }, T('payLimitedBadge'))
-                      : null,
-                    h('span', { className: 'dsh-skillpie-tier-price' }, `¥${Number(item.price) || 0}`, h('small', null, T('payPerYear'))),
+                  h('div', { className: 'dsh-skillpie-member-card-main' },
+                    h('div', { className: 'dsh-skillpie-member-card-head' },
+                      h('span', { className: 'dsh-skillpie-member-crown-wrap' }, ICON_MEMBER_CROWN),
+                      h('span', { className: 'dsh-skillpie-member-card-name' }, item.label || item.tier),
+                      isCurrent ? h('span', { className: 'dsh-skillpie-member-current-badge dsh-skillpie-member-current-badge--tier' }, T('payTierCurrent')) : null),
+                    benefitsOf(item).map((line, index) => h('div', { key: index, className: 'dsh-skillpie-member-benefit' }, ICON_BENEFIT_CHECK, line))),
+                  h('div', { className: 'dsh-skillpie-member-card-side' },
                     Number(item.originalPrice) > Number(item.price)
-                      ? h('span', { className: 'dsh-skillpie-tier-original' }, `¥${Number(item.originalPrice)}`, h('small', null, T('payPerYear')))
-                    : null),
-                  h('span', { className: 'dsh-skillpie-tier-benefits' },
-                    T('payBenefits', { download: quotaText(item.downloadQuota), clone: quotaText(item.cloneQuota) }),
-                    item.agentGrant ? ` · ${T('payBenefitAgent')}` : ''),
-                  h('span', { className: `dsh-skillpie-tier-action${action.disabled ? ' dsh-skillpie-tier-action--disabled' : ''}` }, action.text))
+                      ? h('span', { className: 'dsh-skillpie-member-original' }, T('payOriginalPrefix'), h('s', null, `¥${Number(item.originalPrice)}${T('payPerYear')}`))
+                      : null,
+                    h('div', { className: 'dsh-skillpie-member-price-line' },
+                      Number(item.originalPrice) > Number(item.price)
+                        ? h('span', { className: 'dsh-skillpie-member-limited' }, T('payLimitedBadge'))
+                        : null,
+                      h('span', { className: 'dsh-skillpie-member-price' }, `¥${Number(item.price) || 0}`, h('small', null, T('payPerYear')))),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsh-skillpie-member-buy',
+                      disabled: action.disabled || busy,
+                      onClick: (event) => { event?.stopPropagation?.(); setSelected(item.tier); submit(item.tier) },
+                    }, busy && selected === item.tier ? SPINNER : action.text)))
               })),
             error ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, error) : null,
+            h('div', { className: 'dsh-skillpie-member-countdown', role: 'timer' }, T('payLimitedCountdown', { time: limitedCountdownText(limitedLeft) })),
+            h('p', { className: 'dsh-skillpie-member-note' }, T('payMemberNote')),
           ]
         } else {
+          // 积分充值选档页照官网弹窗(不要「派点付」切换页):居中标题 + 当前积分胶囊 + 3 列档位卡
+          // (赠积分橙标/最划算红标/选中蓝框打勾/底部性价比进度条)+ 应付金额与立即支付卡 + 底部三项保障
+          const list = packages || []
+          const chosenPkg = list.find((pkg) => pkg.id === selected) || list[0] || null
+          const barPercent = (pkg) => {
+            const perYuan = Number(pkg.price) > 0 ? Number(pkg.points) / Number(pkg.price) : 10
+            return Math.min(100, Math.max(10, ((perYuan - 10) / (12.5 - 10)) * 90 + 10))
+          }
           content = [
-            h('p', { className: 'dsh-skillpie-muted' }, T('rechargeHint')),
-            packages === null ? h('p', { className: 'dsh-skillpie-muted' }, SPINNER, T('payLoading'))
-              : packages.length === 0 ? h('p', { className: 'dsh-skillpie-muted' }, T('errorNetwork'))
-                : h('div', { className: 'dsh-skillpie-tiers', role: 'radiogroup', 'aria-label': title },
-                  packages.map((pkg) => {
-                    const active = selected === pkg.id
-                    return h('button', {
-                      key: pkg.id,
-                      type: 'button',
-                      className: `dsh-skillpie-tier${active ? ' dsh-skillpie-tier--active' : ''}`,
-                      role: 'radio',
-                      'aria-checked': active ? 'true' : 'false',
-                      'data-package': pkg.id,
-                      onClick: () => setSelected(pkg.id),
-                    },
-                      pkg.badge ? h('span', { className: 'dsh-skillpie-tier-badge' }, pkg.badge) : null,
-                      h('span', { className: 'dsh-skillpie-tier-name' }, count(pkg.points), h('small', null, T('payPointsUnit'))),
-                      h('span', { className: 'dsh-skillpie-tier-price' }, `¥${pkg.price}`),
-                      pkg.bonus > 0 ? h('span', { className: 'dsh-skillpie-tier-benefits' }, T('payBonus', { n: count(pkg.bonus) })) : null)
-                  })),
-            error ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, error) : null,
+            h('h2', { id: 'dsh-skillpie-pay-title', className: 'dsh-skillpie-recharge-title' },
+              h('span', { className: 'dsh-skillpie-recharge-title-lead' }, T('payRechargeTitleLead')),
+              T('payRechargeTitleTail')),
+            h('div', { className: 'dsh-skillpie-recharge-balance' },
+              h('span', { className: 'dsh-skillpie-recharge-point-icon dsh-skillpie-recharge-point-icon--lg' }, ICON_POINTS),
+              h('span', { className: 'dsh-skillpie-recharge-balance-label' }, T('payRechargeBalanceLabel')),
+              h('span', { className: 'dsh-skillpie-recharge-balance-value' }, String(Number(user?.skillPoints) || 0))),
           ]
+          if (packages === null) {
+            content.push(h('p', { className: 'dsh-skillpie-muted dsh-skillpie-recharge-loading' }, SPINNER, T('payLoading')))
+          } else if (list.length === 0) {
+            content.push(h('p', { className: 'dsh-skillpie-muted dsh-skillpie-recharge-loading' }, T('errorNetwork')))
+          } else {
+            content.push(
+              h('div', { className: 'dsh-skillpie-recharge-grid', role: 'radiogroup', 'aria-label': title },
+                list.map((pkg) => {
+                  const active = chosenPkg?.id === pkg.id
+                  return h('div', {
+                    key: pkg.id,
+                    className: `dsh-skillpie-recharge-pkg${active ? ' dsh-skillpie-recharge-pkg--selected' : ''}`,
+                    role: 'radio',
+                    'aria-checked': active ? 'true' : 'false',
+                    'data-package': pkg.id,
+                    tabIndex: 0,
+                    onClick: () => setSelected(pkg.id),
+                    onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(pkg.id) } },
+                  },
+                    pkg.bonus > 0 ? h('span', { className: 'dsh-skillpie-recharge-pkg-badge dsh-skillpie-recharge-pkg-badge--bonus' }, T('payRechargeBonusTag', { bonus: String(pkg.bonus) })) : null,
+                    pkg.badge && !active ? h('span', { className: 'dsh-skillpie-recharge-pkg-badge dsh-skillpie-recharge-pkg-badge--badge' }, pkg.badge) : null,
+                    active ? h('span', { className: 'dsh-skillpie-recharge-pkg-check' }, ICON_BENEFIT_CHECK) : null,
+                    h('span', { className: 'dsh-skillpie-recharge-pkg-points' },
+                      h('span', { className: 'dsh-skillpie-recharge-point-icon dsh-skillpie-recharge-point-icon--md' }, ICON_POINTS),
+                      String(pkg.points)),
+                    h('span', { className: 'dsh-skillpie-recharge-pkg-price' }, `¥${pkg.price}`),
+                    h('span', { className: 'dsh-skillpie-recharge-pkg-bar' },
+                      h('span', { className: 'dsh-skillpie-recharge-pkg-bar-fill', style: { width: `${barPercent(pkg)}%` } })))
+                })),
+              h('div', { className: 'dsh-skillpie-recharge-paycard' },
+                h('div', { className: 'dsh-skillpie-recharge-due-row' },
+                  h('div', { className: 'dsh-skillpie-recharge-due-wrap' },
+                    h('div', { className: 'dsh-skillpie-recharge-due-label' }, T('payRechargeDue')),
+                    h('div', { className: 'dsh-skillpie-recharge-due' }, h('span', null, '¥'), String(chosenPkg.price))),
+                  h('div', { className: 'dsh-skillpie-recharge-gain-wrap' },
+                    h('span', { className: 'dsh-skillpie-recharge-gain' },
+                      h('span', { className: 'dsh-skillpie-recharge-point-icon dsh-skillpie-recharge-point-icon--sm' }, ICON_POINTS),
+                      T('payRechargeGain', { points: String(chosenPkg.points) })),
+                    chosenPkg.bonus > 0 ? h('span', { className: 'dsh-skillpie-recharge-bonus-note' }, T('payRechargeBonusNote', { bonus: String(chosenPkg.bonus) })) : null)),
+                error ? h('div', { className: 'dsh-skillpie-error', role: 'alert' }, error) : null,
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-skillpie-recharge-pay-btn',
+                  disabled: busy,
+                  'aria-busy': busy ? 'true' : 'false',
+                  onClick: () => submit(),
+                }, busy ? SPINNER : null, busy ? T('payRechargePaying') : T('payRechargePayNow')),
+                h('div', { className: 'dsh-skillpie-recharge-auto' }, ICON_INFO, T('payRechargeAuto'))),
+              h('div', { className: 'dsh-skillpie-recharge-assurance' },
+                h('span', { className: 'dsh-skillpie-recharge-assurance-item' }, ICON_SHIELD, T('payRechargeSafe')),
+                h('span', { className: 'dsh-skillpie-recharge-assurance-item' }, ICON_CLOCK, T('payRechargeInstant')),
+                h('span', { className: 'dsh-skillpie-recharge-assurance-item' }, ICON_STAR, T('payRechargeNeverExpire'))))
+          }
         }
       } else {
         // 付款页:码在左,右栏照官网 pay 页的层级(标题 → 大号金额 → 说明 → 状态 → 操作,文字居左);
@@ -1618,6 +1924,9 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
             : h('p', { className: 'dsh-skillpie-muted' }, SPINNER, T('payLoading')),
         ]
       }
+      // 会员/充值选档页都照官网弹窗:居中标题、右上角圆形关闭、无标准头与底部按钮
+      const memberChoose = isMember && step === 'choose'
+      const rechargeChoose = !isMember && step === 'choose'
       const foot = [
         ...(isMember
           ? [h('span', { className: 'dsh-skillpie-pay-limited', role: 'timer' }, T('payLimitedCountdown', { time: limitedCountdownText(limitedLeft) }))]
@@ -1625,28 +1934,22 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', onClick: onClose }, step === 'pay' ? T('payLater') : T('dismiss')),
         h('div', { className: 'dsh-skillpie-spacer' }),
       ]
-      if (step === 'choose') {
-        const chosen = isMember
-          ? (tiers || []).find((item) => item.tier === selected) || Object.entries(MEMBERSHIP_TIERS_FALLBACK).find(([tier]) => tier === selected)?.[1]
-          : (packages || []).find((pkg) => pkg.id === selected)
-        const action = isMember && chosen ? tierAction(chosen) : null
-        foot.push(h('button', {
-          type: 'button',
-          className: 'dsh-skillpie-button dsh-skillpie-button-primary',
-          disabled: busy || !chosen || action?.disabled === true,
-          'aria-busy': busy ? 'true' : 'false',
-          onClick: submit,
-        }, busy ? SPINNER : null, busy ? T('payCreating') : isMember ? (action?.text ?? T('payActionOpen', { price: Number(chosen?.price) || 0, perYear: T('payPerYear') })) : T('payActionTopup', { price: Number(chosen?.price) || 0 })))
-      } else if (step === 'pay' && waiting) {
+      if (step === 'pay' && waiting) {
         foot.push(h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-primary', onClick: () => { if (order) { setFlowEntry({ type: 'pay', mode, orderNo: order.orderNo, order, startedAt: Date.now() }); onClose() } } }, T('payKeepWaiting')))
       }
+      const dialogVariant = memberChoose ? ' dsh-skillpie-dialog--member' : rechargeChoose ? ' dsh-skillpie-dialog--recharge' : ''
+      const bodyVariant = memberChoose ? ' dsh-skillpie-member-body' : rechargeChoose ? ' dsh-skillpie-recharge-body' : ''
       return h('div', { className: 'dsh-skillpie-overlay', onMouseDown: (event) => { if (event.target === event.currentTarget && !busy) onClose() } },
-        h('div', { className: 'dsh-skillpie-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsh-skillpie-pay-title', ref: dialogRef, tabIndex: -1 },
-          h('div', { className: 'dsh-skillpie-dialog-head' },
-            h('h2', { id: 'dsh-skillpie-pay-title', className: 'dsh-skillpie-dialog-title' }, title),
-            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-icon', 'aria-label': T('dismiss'), title: T('dismiss'), disabled: busy, onClick: onClose }, '×')),
-          h('div', { className: 'dsh-skillpie-dialog-body' }, content),
-          h('div', { className: 'dsh-skillpie-dialog-foot' }, foot)))
+        h('div', { className: `dsh-skillpie-dialog${dialogVariant}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsh-skillpie-pay-title', ref: dialogRef, tabIndex: -1 },
+          memberChoose
+            ? h('button', { type: 'button', className: 'dsh-skillpie-member-close', 'aria-label': T('dismiss'), title: T('dismiss'), disabled: busy, onClick: onClose }, '×')
+            : rechargeChoose
+              ? h('button', { type: 'button', className: 'dsh-skillpie-recharge-close', 'aria-label': T('dismiss'), title: T('dismiss'), disabled: busy, onClick: onClose }, '×')
+              : h('div', { className: 'dsh-skillpie-dialog-head' },
+                  h('h2', { id: 'dsh-skillpie-pay-title', className: 'dsh-skillpie-dialog-title' }, title),
+                  h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-icon', 'aria-label': T('dismiss'), title: T('dismiss'), disabled: busy, onClick: onClose }, '×')),
+          h('div', { className: `dsh-skillpie-dialog-body${bodyVariant}` }, content),
+          memberChoose || rechargeChoose ? null : h('div', { className: 'dsh-skillpie-dialog-foot' }, foot)))
     }
 
     /** 会员档位高低(与 PayDialog 同序),用来判断「当前会员是否已覆盖这个技能」。 */
@@ -1869,11 +2172,53 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
      * 两个入口都打开官网:会员 → 官网首页(高级会员弹窗);积分 → 官网首页(积分充值弹窗)。站点没有这两个弹窗的直达地址,
      * 都是首页上的状态弹窗,只能落到首页。积分数来自 /api/user/me 的 skillPoints;没登录/没拿到时只显示「积分」不显示数字。
      */
-    function AccountMenu({ user, onLogout, onOpenSite, onOpenPay }) {
+    /** 本地自然日比较:官网按 lastCheckInDate 判断今天是否已签到。 */
+    function checkedInToday(value) {
+      if (!value) return false
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return false
+      return date.toDateString() === new Date().toDateString()
+    }
+
+    function AccountMenu({ user, onLogout, onOpenSite, onOpenPay, onNotice, onRefresh }) {
       const name = T('loggedIn', { name: user?.displayName || user?.username || '' })
       const [open, setOpen] = useState(false)
+      const [checkingIn, setCheckingIn] = useState(false)
+      const checkingRef = useRef(false)
+      const checkInTimer = useRef(null)
       const rootRef = useRef(null)
       const triggerRef = useRef(null)
+      const alreadyCheckedIn = checkedInToday(user?.lastCheckInDate)
+      useEffect(() => () => { if (checkInTimer.current) clearTimeout(checkInTimer.current) }, [])
+      // 照官网:先签到(成功提示 + 刷新积分/签到状态),1 秒后弹「高级会员」;已签到或失败也照样弹,用户点签到就是要看会员弹窗
+      const handleCheckIn = async () => {
+        if (checkingRef.current) return
+        const openMember = () => { checkInTimer.current = null; onOpenPay('member') }
+        const queueMember = () => {
+          if (checkInTimer.current) clearTimeout(checkInTimer.current)
+          checkInTimer.current = setTimeout(openMember, 1000)
+        }
+        if (alreadyCheckedIn) {
+          onNotice({ kind: 'info', text: T('checkInAlready') })
+          queueMember()
+          return
+        }
+        checkingRef.current = true
+        setCheckingIn(true)
+        try {
+          const data = await api('check-in')
+          onNotice(data.alreadyCheckedIn
+            ? { kind: 'info', text: T('checkInAlready') }
+            : { kind: 'success', text: T('checkInSuccess', { points: data.bonusPoints ?? 10 }) })
+          onRefresh?.()
+        } catch (error) {
+          onNotice({ kind: 'error', text: error?.code === 'NETWORK' ? T('errorNetwork') : (error?.message || T('checkInFailed')) })
+        } finally {
+          checkingRef.current = false
+          setCheckingIn(false)
+          queueMember()
+        }
+      }
       useEffect(() => {
         if (!open) return undefined
         const onPointerDown = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false) }
@@ -1894,6 +2239,14 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       }, [open])
       const points = Number.isFinite(user?.skillPoints) ? Math.trunc(user.skillPoints) : null
       return h('div', { className: 'dsh-skillpie-account', ref: rootRef },
+        h('button', {
+          type: 'button',
+          className: 'dsh-skillpie-signin-btn',
+          title: alreadyCheckedIn ? T('checkInDoneTitle') : T('checkIn'),
+          disabled: checkingIn,
+          'aria-busy': checkingIn ? 'true' : 'false',
+          onClick: handleCheckIn,
+        }, checkingIn ? SPINNER : ICON_CALENDAR, h('span', null, T('checkIn'))),
         h('div', { className: 'dsh-skillpie-wallet', role: 'group', 'aria-label': T('walletLabel') },
           h('button', { type: 'button', className: 'dsh-skillpie-wallet-btn', title: T('memberTitle'), onClick: () => onOpenPay('member') }, ICON_CROWN, h('span', null, T('member'))),
           h('button', {
@@ -2531,7 +2884,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       // 账户区钉在宿主 tab 行最右侧(见 AccountBar):登录前是「登录 SkillPie」按钮,登录后是会员 / 积分 / 头像昵称
       const accountBar = h(AccountBar, null,
         me
-          ? h(AccountMenu, { user: me.user, onLogout: logout, onOpenSite: (kind) => openSite(kind || 'site'), onOpenPay: openPay })
+          ? h(AccountMenu, { user: me.user, onLogout: logout, onOpenSite: (kind) => openSite(kind || 'site'), onOpenPay: openPay, onNotice: setNotice, onRefresh: reloadMe })
           : h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', disabled: flowState === 'starting', onClick: () => startPair(null) }, T('login')))
 
       const flowStrip = (() => {

@@ -70,7 +70,7 @@ test('auth: 配对登录全流程、凭据落盘、过期与服务端拒绝', as
       return jsonResponse(200, { status: 'pending' })
     },
     'GET /api/user/me': (call) => (call.headers.authorization === `Bearer ${token}`
-      ? jsonResponse(200, { user: { id: 'u1', username: 'jensen', displayName: 'Jensen', email: 'secret@example.com', appKey: 'sk_secret', role: 'USER', skillPoints: 10, memberLevel: 'GOLD' } })
+      ? jsonResponse(200, { user: { id: 'u1', username: 'jensen', displayName: 'Jensen', email: 'secret@example.com', appKey: 'sk_secret', role: 'USER', skillPoints: 10, memberLevel: 'GOLD', lastCheckInDate: '2026-12-16T08:00:00.000Z' } })
       : jsonResponse(401, { message: 'Authentication required.' })),
   }
   const upstream = fakeUpstream(routes)
@@ -102,6 +102,7 @@ test('auth: 配对登录全流程、凭据落盘、过期与服务端拒绝', as
   assert.equal(await auth.token(), token)
   const me = await auth.me()
   assert.equal(me.user.id, 'u1')
+  assert.equal(me.user.lastCheckInDate, '2026-12-16T08:00:00.000Z', 'me 带签到日期,面板据此判断今日是否已签到')
   assert.equal(me.expiresAt, tokenExpiry(token))
   assert.ok(upstream.calls.filter((call) => call.path === '/api/user/me').every((call) => call.headers.authorization === `Bearer ${token}`), 'me 一律带 Bearer')
 
@@ -748,4 +749,25 @@ test('已安装列表:指向目录的软链技能照常列出(宿主按 stat 跟
   } finally {
     await rm(base, { recursive: true, force: true })
   }
+})
+
+/* ── 每日签到(照官网 /api/user/me/check-in) ─────────────────────────── */
+test('checkIn:带 Bearer POST、成功返回奖励、400 已签到映射成正常结果、未登录拒绝', async () => {
+  const token = makeToken({ sub: 'u1' })
+  let mode = 'ok'
+  const upstream = fakeUpstream({
+    'POST /api/user/me/check-in': (call) => {
+      if (call.headers.authorization !== `Bearer ${token}`) return jsonResponse(401, { error: '未登录' })
+      if (mode === 'already') return jsonResponse(400, { error: '今天已经签到过了', alreadyCheckedIn: true })
+      return jsonResponse(200, { success: true, bonusPoints: 10, totalBonusPoints: 20, message: '签到成功!获得10积分' })
+    },
+  })
+  const logged = createMarket({ fetchImpl: upstream.fetchImpl, skillRoot: tmpdir(), getToken: async () => token })
+  assert.deepEqual(await logged.checkIn(), { alreadyCheckedIn: false, bonusPoints: 10, totalBonusPoints: 20, message: '签到成功!获得10积分' })
+  assert.equal(upstream.calls.at(-1).method, 'POST')
+  assert.equal(upstream.calls.at(-1).path, '/api/user/me/check-in')
+  mode = 'already'
+  assert.deepEqual(await logged.checkIn(), { alreadyCheckedIn: true, bonusPoints: 0, totalBonusPoints: null, message: '今天已经签到过了' })
+  const anonymous = createMarket({ fetchImpl: upstream.fetchImpl, skillRoot: tmpdir(), getToken: async () => null })
+  await assert.rejects(() => anonymous.checkIn(), /请先登录/)
 })

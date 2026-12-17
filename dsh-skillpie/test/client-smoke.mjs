@@ -225,6 +225,7 @@ const scenario = {
   purchaseError: null,
   listError: null,
   pairOpened: true,
+  checkInError: null,
   publishError: null, // { code, error }:publish 一律失败的开关
   emptyList: false, // 列表直接回空(不限条件)
   hasMoreAfterExclude: false, // 一页全被剔掉(都是已安装)却还有下一页
@@ -269,6 +270,14 @@ function respond(body) {
       return { ok: true, purchased: true, balance: scenario.user.skillPoints, result: { status: 'installed', normalizedName: skill.normalizedName, path: `/Users/me/.agents/skills/${skill.normalizedName}` } }
     }
 
+    case 'check-in': {
+      if (scenario.checkInError) return { ok: false, error: scenario.checkInError, code: 'INTERNAL' }
+      if (scenario.user?.lastCheckInDate && new Date(scenario.user.lastCheckInDate).toDateString() === new Date().toDateString()) {
+        return { ok: true, alreadyCheckedIn: true, bonusPoints: 0, totalBonusPoints: null, message: '今天已经签到过了' }
+      }
+      scenario.user = { ...scenario.user, skillPoints: (scenario.user.skillPoints || 0) + 10, lastCheckInDate: new Date().toISOString() }
+      return { ok: true, alreadyCheckedIn: false, bonusPoints: 10, totalBonusPoints: null, message: '签到成功!获得10积分' }
+    }
     case 'pair-start': return { ok: true, code: 'c1', loginUrl: 'https://skillpie.cn/login?login_code=c1', expiresAt: now + 9e5, opened: scenario.pairOpened }
     case 'pair-poll': return { ok: true, status: scenario.pollStatus, user: scenario.pollStatus === 'authorized' ? { id: 'u1', username: 'jensen', displayName: 'Jensen' } : undefined }
     case 'open-external': return { ok: true, url: `https://skillpie.cn/skills?skill=${body.name ?? ''}` }
@@ -641,7 +650,7 @@ assert.equal(dialogs(tree).length, 0)
 buttonNamed(dbmateCard(), '199积分').props.onClick(); tree = await frame(Component)
 buttonNamed(dialogs(tree)[0], '去开通').props.onClick(); tree = await frame(Component)
 const memberDialog = dialogs(tree)[0]
-assert.ok(textOf(memberDialog).includes('开通会员'), '「去开通」打开会员弹窗')
+assert.ok(textOf(memberDialog).includes('高级会员') && textOf(memberDialog).includes('一次开通，全年无忧'), '「去开通」打开会员弹窗')
 assert.equal(findAll(memberDialog, (n) => n.props?.['data-tier'] === 'PLATINUM')[0]?.props['aria-checked'], 'true', '预选能覆盖此技能的档位')
 closePay(); tree = await frame(Component)
 assert.equal(dialogs(tree).length, 0)
@@ -902,7 +911,8 @@ tree = await frame(Component)
   const titleOf = (n) => n.props.title
   assert.deepEqual(buttons(wallet).map(titleOf), ['高级会员', '积分充值'], '悬停提示照官网弹窗标题')
   const account = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-account'))[0]
-  assert.equal(account.children[0], wallet, '入口在账户区最左边(头像昵称之前)')
+  assert.ok(hasClass(account.children[0], 'dsh-skillpie-signin-btn'), '签到按钮在账户区最左边')
+  assert.equal(account.children[1], wallet, '会员/积分入口紧跟签到按钮、在头像昵称之前')
   // 账户区在面板页头右端(AccountBar 包裹),不挤在工具条里
   const accountBar = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-account-bar'))[0]
   assert.ok(accountBar, '有账户条容器')
@@ -918,9 +928,10 @@ tree = await frame(Component)
   assert.equal(callsOf('open-external').length, openExternalBefore, '入口不再让宿主打开官网')
 }
 // 开通会员:弹窗 → 档位来自站点 → 选档下单 → 页内显示站点签发的二维码 → 轮询到 PAID 刷新账户并提示
-scenario.membership = { level: null, active: false, tiers: [
+scenario.membership = { level: null, active: false, downloadQuota: 5, downloadUsedToday: 0, tiers: [
   { tier: 'GOLD', label: '黄金会员', price: 49, originalPrice: 99, cloneQuota: 20, downloadQuota: 20, agentGrant: false },
   { tier: 'PLATINUM', label: '白金会员', price: 99, originalPrice: 199, cloneQuota: 99, downloadQuota: 99, agentGrant: true },
+  { tier: 'DIAMOND', label: '钻石会员', price: 199, originalPrice: 399, cloneQuota: null, downloadQuota: null, maxPrice: null, agentGrant: true },
 ] }
 buttons(findAll(tree, (n) => hasClass(n, 'dsh-skillpie-wallet'))[0])[0].props.onClick()
 tree = await frame(Component)
@@ -930,18 +941,28 @@ tree = await frame(Component)
   const dialog = dialogOf()
   assert.ok(dialog, '点「会员」打开插件内弹窗')
   assert.deepEqual(callsOf('membership').at(-1), { action: 'membership' }, '先取站点档位表')
-  const footerButtons = (node) => buttons(findAll(node, (n) => hasClass(n, 'dsh-skillpie-dialog-foot'))[0]).map((n) => textOf(n))
-  assert.deepEqual(footerButtons(dialog), ['关闭', '开通 ¥49/年'], '未开通 → 「开通」')
+  // 官网结构:无标准头/底部按钮,右上角圆形关闭,每档卡片自带开通按钮
+  assert.equal(findAll(dialog, (n) => hasClass(n, 'dsh-skillpie-dialog-foot')).length, 0, '会员选档页不再有底部按钮栏')
+  assert.equal(findAll(dialog, (n) => hasClass(n, 'dsh-skillpie-dialog-head')).length, 0, '不再有标准弹窗头')
+  const dialogText = textOf(dialog)
+  for (const expected of ['高级会员', '一次开通，全年无忧', '今日免费下载已用 0/5 次', '普通会员', '当前档位', '每日免费下载 5 次', '免费', '每日免费下载 20 次', '任意 100 积分以内的技能免费下载', '任意 300 积分以内的技能免费下载', '任意价格的技能免费下载', '每日免费下载 不限次', '自动开通推广代理，享推广分佣', '原价：¥99/年', '限时', '¥49/年', '开通 ¥49/年', '高级会员免费下载时作者仍获派点分成']) {
+    assert.ok(dialogText.includes(expected), `官网文案/结构:${expected}`)
+  }
+  assert.ok(!dialogText.includes('智能克隆'), '权益行照官网,不再显示克隆次数')
   const tiers = findAll(dialog, (n) => n.props?.role === 'radio')
-  assert.deepEqual(tiers.map((n) => n.props['data-tier']), ['GOLD', 'PLATINUM'], '档位来自站点')
+  assert.deepEqual(tiers.map((n) => n.props['data-tier']), ['GOLD', 'PLATINUM', 'DIAMOND'], '档位来自站点')
   assert.equal(tiers[0].props['aria-checked'], 'true', '默认选中第一档')
-  assert.ok(textOf(dialog).includes('每日免费下载 20 次,智能克隆 20 次'), '权益行')
+  assert.ok(hasClass(tiers[0], 'dsh-skillpie-member-card--active'), '选中档卡片带高亮类')
+  const closeButton = buttons(dialog).find((n) => n.props['aria-label'] === '关闭')
+  assert.ok(closeButton && hasClass(closeButton, 'dsh-skillpie-member-close'), '右上角圆形关闭按钮')
   const limitedText = findAll(dialog, (n) => n.props?.role === 'timer').map((n) => textOf(n)).join('')
-  assert.match(limitedText, /限时优惠倒计时:\d+天 \d{2}:\d{2}:\d{2}/, '限时优惠倒计时照官网文案与格式')
-  assert.ok(findAll(dialog, (n) => hasClass(n, 'dsh-skillpie-tier-limited')).length >= 1, '有原价的档位带「限时」角标')
+  assert.match(limitedText, /限时优惠倒计时：\d+天 \d{2}:\d{2}:\d{2}/, '限时优惠倒计时照官网文案与格式(全角冒号)')
+  assert.ok(findAll(dialog, (n) => hasClass(n, 'dsh-skillpie-member-limited')).length >= 1, '有原价的档位带「限时」角标')
+  assert.equal(findAll(dialog, (n) => hasClass(n, 'dsh-skillpie-member-card--normal')).length, 1, '普通会员对比卡一张')
   tiers[1].props.onClick()
   tree = await frame(Component)
-  assert.equal(buttonNamed(dialogOf(), '开通 ¥99/年') !== undefined, true, '切到白金:未开通时仍是「开通」,价格跟档位走')
+  assert.equal(findAll(dialogOf(), (n) => n.props?.role === 'radio')[1].props['aria-checked'], 'true', '点档位卡切到白金')
+  assert.ok(buttonNamed(dialogOf(), '开通 ¥99/年'), '切到白金:未开通时仍是「开通」,价格跟档位走')
 }
 scenario.orderStatus = 'PAID'
 buttonNamed(dialogOf(), '开通 ¥99/年').props.onClick()
@@ -978,14 +999,23 @@ tree = await frame(Component)
   assert.deepEqual(callsOf('recharge-packages').at(-1), { action: 'recharge-packages' })
   assert.deepEqual(findAll(dialog, (n) => n.props?.role === 'radio').map((n) => n.props['data-package']), ['sp100', 'sp650', 'sp4990'], '档位')
   assert.ok(textOf(dialog).includes('最划算'), '角标')
-  assert.ok(textOf(dialog).includes('赠送 60 积分'), '赠送积分')
-  const footer = () => buttons(findAll(dialogOf(), (n) => hasClass(n, 'dsh-skillpie-dialog-foot'))[0]).map((n) => textOf(n))
-  assert.deepEqual(footer(), ['关闭', '微信支付 ¥10'], '默认选第一档,按钮显示其价格')
+  assert.ok(textOf(dialog).includes('赠60'), '赠送积分角标')
+  assert.ok(textOf(dialog).includes('当前积分') && textOf(dialog).includes('8489'), '当前积分胶囊')
+  assert.ok(textOf(dialog).includes('应付金额'), '应付金额标签')
+  assert.ok(textOf(dialog).includes('获得 100 积分'), '默认档到账积分')
+  assert.ok(textOf(dialog).includes('安全支付') && textOf(dialog).includes('即时到账') && textOf(dialog).includes('永不过期'), '底部三项保障')
+  assert.ok(!textOf(dialog).includes('派点付'), '不要「派点付」切换')
+  assert.ok(buttonNamed(dialog, '立即支付'), '支付信息卡里是「立即支付」按钮')
+  assert.ok(!findAll(dialog, (n) => hasClass(n, 'dsh-skillpie-dialog-foot')).length, '充值选档页没有标准 footer')
+  assert.equal(findAll(dialog, (n) => n.props?.role === 'radio' && n.props['aria-checked'] === 'true')[0]?.props['data-package'], 'sp100', '默认选中第一档')
   findAll(dialog, (n) => n.props?.role === 'radio')[1].props.onClick()
   tree = await frame(Component)
-  assert.deepEqual(footer(), ['关闭', '微信支付 ¥59'], '切档后按钮价格跟着变')
+  const dialog2 = dialogOf()
+  assert.ok(textOf(dialog2).includes('¥59') && textOf(dialog2).includes('获得 650 积分'), '切档后应付金额与到账积分跟着变')
+  assert.ok(textOf(dialog2).includes('含赠送 60 积分'), '含赠送说明')
+  assert.equal(findAll(dialog2, (n) => n.props?.role === 'radio' && n.props['aria-checked'] === 'true')[0]?.props['data-package'], 'sp650', '切档后选中态跟随')
 }
-buttonNamed(dialogOf(), '微信支付 ¥59').props.onClick()
+buttonNamed(dialogOf(), '立即支付').props.onClick()
 await settle()
 tree = await frame(Component)
 {
@@ -1010,8 +1040,44 @@ tree = await frame(Component)
 assert.equal(callsOf('order-cancel').at(-1)?.orderNo, 'RC1', '取消请求带订单号')
 assert.equal(dialogOf() && findAll(dialogOf(), (n) => n.props?.role === 'radio').length > 0, true, '取消后回到选档页')
 assert.ok(!storage.has('dsh-skillpie.flow'), '取消后清掉 flow')
-buttonNamed(dialogOf(), '关闭').props.onClick()
+findAll(dialogOf(), (n) => hasClass(n, 'dsh-skillpie-recharge-close'))[0].props.onClick()
 tree = await frame(Component)
+
+// 签到领积分:照官网 POST check-in → 提示 + 刷新积分/已签到状态 → 1 秒后弹「高级会员」;已签到再点不重复签到但仍弹会员
+{
+  remounted('PayDialog#member') // 桩不会在组件离开树时清状态:前一轮已关闭的会员弹窗要当作重新挂载
+  const checkinBefore = callsOf('check-in').length
+  const signin = buttonNamed(tree, '签到领积分')
+  assert.ok(signin, '账户区有「签到领积分」按钮')
+  signin.props.onClick()
+  await settle()
+  tree = await frame(Component)
+  assert.equal(callsOf('check-in').length, checkinBefore + 1, '点签到会请求宿主 check-in')
+  assert.equal(scenario.user.skillPoints, 8499, '签到成功加 10 积分')
+  assert.ok(stripText(tree).includes('签到成功!获得10积分'), '签到成功提示')
+  assert.equal(buttonNamed(tree, '签到领积分')?.props.title, '已签到', '签到后按钮悬停提示已签到')
+  assert.equal(dialogOf(), undefined, '签到成功先提示,不立刻弹窗')
+  await new Promise((resolve) => setTimeout(resolve, 1150))
+  tree = await frame(Component)
+  await settle()
+  tree = await frame(Component)
+  assert.ok(dialogOf() && textOf(dialogOf()).includes('高级会员'), '签到 1 秒后弹出开通会员弹窗')
+  findAll(dialogOf(), (n) => hasClass(n, 'dsh-skillpie-member-close'))[0].props.onClick()
+  tree = await frame(Component)
+  assert.equal(dialogOf(), undefined, '关掉会员弹窗')
+  remounted('PayDialog#member')
+  buttonNamed(tree, '签到领积分').props.onClick()
+  tree = await frame(Component)
+  assert.ok(stripText(tree).includes('今天已经签到过了'), '今天已签到再点只提示')
+  assert.equal(callsOf('check-in').length, checkinBefore + 1, '已签到不再重复请求站点')
+  await new Promise((resolve) => setTimeout(resolve, 1150))
+  tree = await frame(Component)
+  await settle()
+  tree = await frame(Component)
+  assert.ok(dialogOf() && textOf(dialogOf()).includes('高级会员'), '已签到点按钮也弹出开通会员弹窗')
+  findAll(dialogOf(), (n) => hasClass(n, 'dsh-skillpie-member-close'))[0].props.onClick()
+  tree = await frame(Component)
+}
 
 // 未登录点「发布技能」→ 先配对登录,授权后自动打开弹窗
 scenario.user = null

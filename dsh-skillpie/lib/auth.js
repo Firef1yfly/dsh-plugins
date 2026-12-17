@@ -43,6 +43,7 @@ function publicUser(user) {
     skillPoints: Number.isFinite(user.skillPoints) ? user.skillPoints : null,
     memberLevel: typeof user.memberLevel === 'string' ? user.memberLevel : null,
     memberExpiresAt: typeof user.memberExpiresAt === 'string' ? user.memberExpiresAt : null,
+    lastCheckInDate: typeof user.lastCheckInDate === 'string' ? user.lastCheckInDate : null,
   }
 }
 

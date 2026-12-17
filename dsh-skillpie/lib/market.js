@@ -472,6 +472,33 @@ export function createMarket(options = {}) {
       return { purchased: true, balance, result: await market.install(name, { update }) }
     },
 
+    /**
+     * 每日签到(照官网):POST /api/user/me/check-in,每天一次固定奖励 10 积分(记入活动积分)。
+     * 站点今天已签到回 400 `{ error: '今天已经签到过了', alreadyCheckedIn: true }`,这里转成正常结果。
+     * 返回 { alreadyCheckedIn, bonusPoints, totalBonusPoints, message }。
+     */
+    async checkIn() {
+      const token = await getToken()
+      if (!token) throw new SkillpieError('请先登录', 'UNAUTHORIZED')
+      let data
+      try {
+        data = await requestJson(fetchImpl, `${baseUrl}/api/user/me/check-in`, { method: 'POST', token })
+      } catch (error) {
+        if (error instanceof SkillpieError && error.status === 400 && /签到/.test(error.message)) {
+          return { alreadyCheckedIn: true, bonusPoints: 0, totalBonusPoints: null, message: error.message }
+        }
+        throw error
+      }
+      const bonus = Number(data?.bonusPoints)
+      const total = Number(data?.totalBonusPoints)
+      return {
+        alreadyCheckedIn: false,
+        bonusPoints: Number.isFinite(bonus) ? bonus : 10,
+        totalBonusPoints: Number.isFinite(total) ? total : null,
+        message: typeof data?.message === 'string' && data.message ? data.message : '签到成功!获得10积分',
+      }
+    },
+
     /** 当前积分余额(/api/user/me 的 skillPoints = 现金点 + 活动点);未登录 → null。 */
     async balance() {
       const token = await getToken()

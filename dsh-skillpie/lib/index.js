@@ -5,6 +5,7 @@
  * Serves POST /dsh-skillpie/api for the「技能派」tab on the Plugins page:
  *   { action: 'ping' }                                         → { ok, time }
  *   { action: 'me' }                                           → { ok, user, expiresAt, loggedInAt }
+ *   { action: 'check-in' }                                     → { ok, alreadyCheckedIn, bonusPoints, totalBonusPoints, message }
  *   { action: 'pair-start' }                                   → { ok, code, loginUrl, expiresAt, opened }
  *   { action: 'pair-poll', code }                              → { ok, status, user? }
  *   { action: 'logout' }                                       → { ok }
@@ -188,6 +189,8 @@ export async function dispatch(deps, body) {
       const me = await auth.me()
       return { ok: true, user: me?.user ?? null, expiresAt: me?.expiresAt ?? null, loggedInAt: me?.loggedInAt ?? null }
     }
+    case 'check-in':
+      return { ok: true, ...(await market.checkIn()) }
     case 'pair-start': {
       const start = await auth.pairStart()
       // 打开失败不中断配对:登录地址照常返回,面板给「点此打开」兜底。
