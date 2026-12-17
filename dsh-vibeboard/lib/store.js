@@ -1273,6 +1273,16 @@ export function vibeboardRuntime(init) {
       } catch (error) {
         // 页面被单独打开时没有父窗口可通知
       }
+    } else if (message.type === 'dsh-vibeboard:health') {
+      // 面板排查空白用：页面此刻的可见性、视口、DOM 内容量、图表尺寸，以及半秒内实际走了几帧动画。
+      // 沙箱 iframe 的控制台面板看不到，只能由页面自己量了报回来。
+      collectHealth(function (report) {
+        try {
+          window.parent.postMessage(Object.assign({ source: 'dsh-vibeboard', type: 'dsh-vibeboard:health' }, report), '*')
+        } catch (error) {
+          // 页面被单独打开时没有父窗口可通知
+        }
+      })
     } else if (message.type === 'dsh-vibeboard:kpis') {
       // 面板点「AI 解读」时现问一次 KPI 读数。没画 KPI 卡片也照常回话（空数组），面板不必等到超时。
       try {
@@ -1282,6 +1292,33 @@ export function vibeboardRuntime(init) {
       }
     }
   })
+  function collectHealth(done) {
+    var report = { visibility: document.visibilityState, viewport: viewportSize(), text: 0, nodes: 0, charts: 0, smallCharts: 0, frames: 0 }
+    try {
+      var body = document.body
+      if (body) {
+        report.text = String(body.innerText || '').replace(/\s+/g, '').length
+        report.nodes = body.querySelectorAll('*').length
+      }
+      var nodes = document.querySelectorAll('[_echarts_instance_]')
+      report.charts = nodes.length
+      for (var i = 0; i < nodes.length; i++) {
+        var rect = nodes[i].getBoundingClientRect()
+        if (rect.width < 2 || rect.height < 2) report.smallCharts++
+      }
+    } catch (error) {
+      // 量不到就按 0 报
+    }
+    var frames = 0
+    var start = Date.now()
+    var tick = function () {
+      frames++
+      if (Date.now() - start < 500 && typeof requestAnimationFrame === 'function') requestAnimationFrame(tick)
+      else done(Object.assign(report, { frames: frames }))
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick)
+    else done(Object.assign(report, { frames: -1 }))
+  }
   // 就绪通报：ack = 这份运行时会回执数据（面板据此决定要不要等回执）；viewport = 起稿时的视口尺寸，排查空白时看得到页面是不是 0×0。
   function viewportSize() {
     var width = Number(window.innerWidth)

@@ -1,0 +1,440 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 1433" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;max-width:900px;min-width:320px;background:#fff;" font-family="'PingFang SC','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="arrow-sync" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 L 1 4 Z" fill="#3b82f6"/>
+    </marker>
+    <marker id="arrow-async" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M 0 0 L 8 4 L 0 8 L 1 4 Z" fill="#9ca3af"/>
+    </marker>
+    <radialGradient id="glow-sync" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:1"/>
+      <stop offset="100%" style="stop-color:#3b82f6;stop-opacity:0"/>
+    </radialGradient>
+    <radialGradient id="glow-async" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" style="stop-color:#9ca3af;stop-opacity:1"/>
+      <stop offset="100%" style="stop-color:#9ca3af;stop-opacity:0"/>
+    </radialGradient>
+  </defs>
+  <style>
+    .title-t{ font-size:14px; font-weight:600; fill:#334155; }
+    .stage-t{ font-size:10px; font-weight:500; fill:#64748B; }
+    .col-t{ font-size:10px; font-weight:500; }
+    .step-title{ font-size:9px; font-weight:500; fill:#334155; text-anchor:middle; }
+    .step-sub{ font-size:8px; fill:#94A3B8; text-anchor:middle; }
+    .conn-label{ font-size:9px; fill:#64748B; text-anchor:middle; }
+    @keyframes fi{ from{opacity:0;} to{opacity:1;} }
+    .anim{ opacity:0; animation:fi 0.5s ease-out forwards; }
+    .conn-line{ opacity:0; animation:fi 0.4s ease-out forwards; }
+    .conn-line-dash{ opacity:0; animation:fi 0.4s ease-out forwards, dashFlow 1s linear infinite; }
+    .conn-label-anim{ opacity:0; animation:fi 0.5s ease-out forwards; }
+    .flow-dot{ opacity:0; animation:fi 0.3s ease-out forwards, dotMove 2s ease-in-out infinite; }
+    @keyframes dotMove{ 0%{offset-distance:0%;} 100%{offset-distance:100%;} }
+    @keyframes dashFlow{ 0%{stroke-dashoffset:0;} 100%{stroke-dashoffset:-9;} }
+  </style>
+  <rect width="920" height="1433" fill="#ffffff"/>
+  <g transform="translate(20, 20)">
+  <rect x="1" y="1" width="878" height="1391" fill="#ffffff" stroke="#000" stroke-width="2"/>
+  <!-- 横向泳道底纹 -->
+  <rect x="0" y="49" width="880" height="384" fill="#F8FAFC" stroke="none"/>
+  <rect x="0" y="433" width="880" height="128" fill="#F0F9FF" stroke="none"/>
+  <rect x="0" y="561" width="880" height="192" fill="#F8FAFC" stroke="none"/>
+  <rect x="0" y="753" width="880" height="128" fill="#F0F9FF" stroke="none"/>
+  <rect x="0" y="881" width="880" height="512" fill="#F8FAFC" stroke="none"/>
+  <!-- 标题栏 -->
+  <rect x="0" y="0" width="880" height="30" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="0.5"/>
+  <text x="440.0" y="15.0" text-anchor="middle" dominant-baseline="central" class="title-t anim" style="animation-delay:0.05s">微信返利机器人业务流程</text>
+  <!-- 图例 -->
+  <line x1="846" y1="15.0" x2="870" y2="15.0" stroke="#3b82f6" stroke-width="1.3" marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.05s"/>
+  <circle r="2" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 846 15.0 L 870 15.0');animation-delay:0.35s,0.35s"/>
+  <text x="842" y="15.0" text-anchor="end" dominant-baseline="central" class="stage-t" fill="#64748B">同步</text>
+  <line x1="792" y1="15.0" x2="816" y2="15.0" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:0.05s"/>
+  <text x="788" y="15.0" text-anchor="end" dominant-baseline="central" class="stage-t" fill="#64748B">异步</text>
+  <!-- 阶段标签 -->
+  <g class="anim" style="animation-delay:0.15000000000000002s">
+    <rect x="0" y="49" width="16" height="384" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="0.5"/>
+    <text x="8.0" y="426" text-anchor="start" dominant-baseline="central" transform="rotate(-90,8.0,426)" class="col-t" fill="#64748B">① 引流接入</text>
+  </g>
+  <g class="anim" style="animation-delay:0.2s">
+    <rect x="0" y="433" width="16" height="128" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="0.5"/>
+    <text x="8.0" y="554" text-anchor="start" dominant-baseline="central" transform="rotate(-90,8.0,554)" class="col-t" fill="#64748B">② 查券转链</text>
+  </g>
+  <g class="anim" style="animation-delay:0.25s">
+    <rect x="0" y="561" width="16" height="192" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="0.5"/>
+    <text x="8.0" y="746" text-anchor="start" dominant-baseline="central" transform="rotate(-90,8.0,746)" class="col-t" fill="#64748B">③ 订单归因</text>
+  </g>
+  <g class="anim" style="animation-delay:0.30000000000000004s">
+    <rect x="0" y="753" width="16" height="128" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="0.5"/>
+    <text x="8.0" y="874" text-anchor="start" dominant-baseline="central" transform="rotate(-90,8.0,874)" class="col-t" fill="#64748B">④ 返利查询</text>
+  </g>
+  <g class="anim" style="animation-delay:0.35s">
+    <rect x="0" y="881" width="16" height="512" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="0.5"/>
+    <text x="8.0" y="1386" text-anchor="start" dominant-baseline="central" transform="rotate(-90,8.0,1386)" class="col-t" fill="#64748B">⑤ 提现打款</text>
+  </g>
+  <!-- 列头 -->
+  <g class="anim" style="animation-delay:0.13s">
+    <rect x="0" y="30" width="160" height="19" fill="#EFF6FF" stroke="#93C5FD" stroke-width="0.5"/>
+    <text x="88.0" y="39.5" text-anchor="middle" dominant-baseline="central" class="col-t" fill="#1E40AF">微信用户</text>
+  </g>
+  <g class="anim" style="animation-delay:0.18s">
+    <rect x="160" y="30" width="144" height="19" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="0.5"/>
+    <text x="232.0" y="39.5" text-anchor="middle" dominant-baseline="central" class="col-t" fill="#065F46">微信 ClawBot</text>
+  </g>
+  <g class="anim" style="animation-delay:0.23000000000000004s">
+    <rect x="304" y="30" width="144" height="19" fill="#FFFBEB" stroke="#FCD34D" stroke-width="0.5"/>
+    <text x="376.0" y="39.5" text-anchor="middle" dominant-baseline="central" class="col-t" fill="#92400E">返利平台</text>
+  </g>
+  <g class="anim" style="animation-delay:0.28s">
+    <rect x="448" y="30" width="144" height="19" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="0.5"/>
+    <text x="520.0" y="39.5" text-anchor="middle" dominant-baseline="central" class="col-t" fill="#5B21B6">联盟API</text>
+  </g>
+  <g class="anim" style="animation-delay:0.33s">
+    <rect x="592" y="30" width="144" height="19" fill="#FFF1F2" stroke="#FDA4AF" stroke-width="0.5"/>
+    <text x="664.0" y="39.5" text-anchor="middle" dominant-baseline="central" class="col-t" fill="#9F1239">支付渠道</text>
+  </g>
+  <g class="anim" style="animation-delay:0.38000000000000006s">
+    <rect x="736" y="30" width="144" height="19" fill="#F0FDF4" stroke="#4ADE80" stroke-width="0.5"/>
+    <text x="808.0" y="39.5" text-anchor="middle" dominant-baseline="central" class="col-t" fill="#166534">DSH插件</text>
+  </g>
+  <!-- 列分隔线 -->
+  <rect x="160" y="49" width="1" height="1344" fill="#CBD5E1"/>
+  <rect x="304" y="49" width="1" height="1344" fill="#CBD5E1"/>
+  <rect x="448" y="49" width="1" height="1344" fill="#CBD5E1"/>
+  <rect x="592" y="49" width="1" height="1344" fill="#CBD5E1"/>
+  <rect x="736" y="49" width="1" height="1344" fill="#CBD5E1"/>
+  <!-- 步骤卡片 -->
+  <g class="anim" style="animation-delay:0.2s">
+  </g>
+  <g class="anim" style="animation-delay:0.25s">
+  </g>
+  <g class="anim" style="animation-delay:0.30000000000000004s">
+    <rect x="28.0" y="189" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="204" dominant-baseline="central" class="step-title">扫码授权</text>
+    <text x="88.0" y="217" dominant-baseline="central" class="step-sub">手机微信扫码确认</text>
+  </g>
+  <g class="anim" style="animation-delay:0.35000000000000003s">
+  </g>
+  <g class="anim" style="animation-delay:0.4s">
+  </g>
+  <g class="anim" style="animation-delay:0.45s">
+    <rect x="28.0" y="381" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="401.0" dominant-baseline="central" class="step-title">发送首条消息</text>
+  </g>
+  <g class="anim" style="animation-delay:0.5s">
+    <rect x="172.0" y="61" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="76" dominant-baseline="central" class="step-title">生成二维码</text>
+    <text x="232.0" y="89" dominant-baseline="central" class="step-sub">get_bot_qrcode</text>
+  </g>
+  <g class="anim" style="animation-delay:0.55s">
+  </g>
+  <g class="anim" style="animation-delay:0.6000000000000001s">
+  </g>
+  <g class="anim" style="animation-delay:0.65s">
+    <rect x="172.0" y="253" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="268" dominant-baseline="central" class="step-title">确认授权</text>
+    <text x="232.0" y="281" dominant-baseline="central" class="step-sub">签发 bot_token</text>
+  </g>
+  <g class="anim" style="animation-delay:0.7s">
+  </g>
+  <g class="anim" style="animation-delay:0.75s">
+    <rect x="172.0" y="381" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="396" dominant-baseline="central" class="step-title">推送消息</text>
+    <text x="232.0" y="409" dominant-baseline="central" class="step-sub">getupdates</text>
+  </g>
+  <g class="anim" style="animation-delay:0.8s">
+  </g>
+  <g class="anim" style="animation-delay:0.8500000000000001s">
+  </g>
+  <g class="anim" style="animation-delay:0.9000000000000001s">
+  </g>
+  <g class="anim" style="animation-delay:0.95s">
+  </g>
+  <g class="anim" style="animation-delay:1.0s">
+    <rect x="316.0" y="317" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="332" dominant-baseline="central" class="step-title">接收绑定</text>
+    <text x="376.0" y="345" dominant-baseline="central" class="step-sub">建档 + 注册子推广位</text>
+  </g>
+  <g class="anim" style="animation-delay:1.05s">
+    <rect x="316.0" y="381" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="396" dominant-baseline="central" class="step-title">识别用户</text>
+    <text x="376.0" y="409" dominant-baseline="central" class="step-sub">去重 + 查绑定表</text>
+  </g>
+  <g class="anim" style="animation-delay:1.1s">
+  </g>
+  <g class="anim" style="animation-delay:1.1500000000000001s">
+    <rect x="748.0" y="125" width="120" height="40" rx="4" fill="#ffffff" stroke="#4ADE80" stroke-width="1"/>
+    <text x="808.0" y="140" dominant-baseline="central" class="step-title">生成引流物料</text>
+    <text x="808.0" y="153" dominant-baseline="central" class="step-sub">专属码 + 邀请链接</text>
+  </g>
+  <g class="anim" style="animation-delay:1.2s">
+  </g>
+  <g class="anim" style="animation-delay:1.25s">
+    <rect x="748.0" y="253" width="120" height="40" rx="4" fill="#ffffff" stroke="#4ADE80" stroke-width="1"/>
+    <text x="808.0" y="268" dominant-baseline="central" class="step-title">授权绑定</text>
+    <text x="808.0" y="281" dominant-baseline="central" class="step-sub">轮询状态并写绑定表</text>
+  </g>
+  <g class="anim" style="animation-delay:1.3s">
+    <rect x="28.0" y="445" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="460" dominant-baseline="central" class="step-title">发送淘口令</text>
+    <text x="88.0" y="473" dominant-baseline="central" class="step-sub">链接或口令</text>
+  </g>
+  <g class="anim" style="animation-delay:1.35s">
+    <rect x="28.0" y="509" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="524" dominant-baseline="central" class="step-title">复制淘口令</text>
+    <text x="88.0" y="537" dominant-baseline="central" class="step-sub">打开淘宝下单</text>
+  </g>
+  <g class="anim" style="animation-delay:1.4000000000000001s">
+    <rect x="172.0" y="445" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="460" dominant-baseline="central" class="step-title">推送口令消息</text>
+    <text x="232.0" y="473" dominant-baseline="central" class="step-sub">getupdates</text>
+  </g>
+  <g class="anim" style="animation-delay:1.45s">
+    <rect x="172.0" y="509" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="524" dominant-baseline="central" class="step-title">下发回复</text>
+    <text x="232.0" y="537" dominant-baseline="central" class="step-sub">券后价 + 新淘口令</text>
+  </g>
+  <g class="anim" style="animation-delay:1.5s">
+    <rect x="316.0" y="445" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="460" dominant-baseline="central" class="step-title">解析商品</text>
+    <text x="376.0" y="473" dominant-baseline="central" class="step-sub">提取 item_id</text>
+  </g>
+  <g class="anim" style="animation-delay:1.55s">
+    <rect x="316.0" y="509" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="524" dominant-baseline="central" class="step-title">计算返利</text>
+    <text x="376.0" y="537" dominant-baseline="central" class="step-sub">组装新淘口令</text>
+  </g>
+  <g class="anim" style="animation-delay:1.6s">
+    <rect x="460.0" y="445" width="120" height="40" rx="4" fill="#ffffff" stroke="#C4B5FD" stroke-width="1"/>
+    <text x="520.0" y="460" dominant-baseline="central" class="step-title">转链查券</text>
+    <text x="520.0" y="473" dominant-baseline="central" class="step-sub">券后价/券/佣金</text>
+  </g>
+  <g class="anim" style="animation-delay:1.6500000000000001s">
+    <rect x="316.0" y="573" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="588" dominant-baseline="central" class="step-title">定时同步订单</text>
+    <text x="376.0" y="601" dominant-baseline="central" class="step-sub">增量拉取</text>
+  </g>
+  <g class="anim" style="animation-delay:1.7s">
+    <rect x="316.0" y="637" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="652" dominant-baseline="central" class="step-title">归属记账</text>
+    <text x="376.0" y="665" dominant-baseline="central" class="step-sub">按 relation_id</text>
+  </g>
+  <g class="anim" style="animation-delay:1.75s">
+    <rect x="316.0" y="701" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="716" dominant-baseline="central" class="step-title">更新状态</text>
+    <text x="376.0" y="729" dominant-baseline="central" class="step-sub">待结算→已结算</text>
+  </g>
+  <g class="anim" style="animation-delay:1.8s">
+    <rect x="460.0" y="573" width="120" height="40" rx="4" fill="#ffffff" stroke="#C4B5FD" stroke-width="1"/>
+    <text x="520.0" y="588" dominant-baseline="central" class="step-title">拉取订单</text>
+    <text x="520.0" y="601" dominant-baseline="central" class="step-sub">订单接口</text>
+  </g>
+  <g class="anim" style="animation-delay:1.85s">
+    <rect x="28.0" y="765" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="780" dominant-baseline="central" class="step-title">查询返利</text>
+    <text x="88.0" y="793" dominant-baseline="central" class="step-sub">发送「我的返利」</text>
+  </g>
+  <g class="anim" style="animation-delay:1.9000000000000001s">
+    <rect x="28.0" y="829" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="849.0" dominant-baseline="central" class="step-title">查看返利明细</text>
+  </g>
+  <g class="anim" style="animation-delay:1.95s">
+    <rect x="172.0" y="765" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="785.0" dominant-baseline="central" class="step-title">推送查询消息</text>
+  </g>
+  <g class="anim" style="animation-delay:2.0s">
+    <rect x="172.0" y="829" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="849.0" dominant-baseline="central" class="step-title">下发明细</text>
+  </g>
+  <g class="anim" style="animation-delay:2.0500000000000003s">
+    <rect x="316.0" y="765" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="780" dominant-baseline="central" class="step-title">汇总返利</text>
+    <text x="376.0" y="793" dominant-baseline="central" class="step-sub">待结算/已结算</text>
+  </g>
+  <g class="anim" style="animation-delay:2.1s">
+    <rect x="316.0" y="829" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="844" dominant-baseline="central" class="step-title">渲染明细</text>
+    <text x="376.0" y="857" dominant-baseline="central" class="step-sub">逐笔列出</text>
+  </g>
+  <g class="anim" style="animation-delay:2.1500000000000004s">
+    <rect x="28.0" y="893" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="908" dominant-baseline="central" class="step-title">申请提现</text>
+    <text x="88.0" y="921" dominant-baseline="central" class="step-sub">发送「提现」</text>
+  </g>
+  <g class="anim" style="animation-delay:2.2s">
+    <rect x="28.0" y="957" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="972" dominant-baseline="central" class="step-title">确认提现</text>
+    <text x="88.0" y="985" dominant-baseline="central" class="step-sub">提现页授权并确认</text>
+  </g>
+  <g class="anim" style="animation-delay:2.2500000000000004s">
+  </g>
+  <g class="anim" style="animation-delay:2.3000000000000003s">
+  </g>
+  <g class="anim" style="animation-delay:2.35s">
+    <rect x="28.0" y="1149" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="1164" dominant-baseline="central" class="step-title">确认收款</text>
+    <text x="88.0" y="1177" dominant-baseline="central" class="step-sub">微信支付通知</text>
+  </g>
+  <g class="anim" style="animation-delay:2.4000000000000004s">
+  </g>
+  <g class="anim" style="animation-delay:2.45s">
+    <rect x="28.0" y="1277" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="1292" dominant-baseline="central" class="step-title">查询进度</text>
+    <text x="88.0" y="1305" dominant-baseline="central" class="step-sub">发送「提现进度」</text>
+  </g>
+  <g class="anim" style="animation-delay:2.5000000000000004s">
+    <rect x="28.0" y="1341" width="120" height="40" rx="4" fill="#ffffff" stroke="#93C5FD" stroke-width="1"/>
+    <text x="88.0" y="1361.0" dominant-baseline="central" class="step-title">查看结果</text>
+  </g>
+  <g class="anim" style="animation-delay:2.5500000000000003s">
+    <rect x="172.0" y="893" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="908" dominant-baseline="central" class="step-title">推送提现请求</text>
+    <text x="232.0" y="921" dominant-baseline="central" class="step-sub">getupdates</text>
+  </g>
+  <g class="anim" style="animation-delay:2.6000000000000005s">
+    <rect x="172.0" y="957" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="972" dominant-baseline="central" class="step-title">下发提现链接</text>
+    <text x="232.0" y="985" dominant-baseline="central" class="step-sub">余额与门槛说明</text>
+  </g>
+  <g class="anim" style="animation-delay:2.6500000000000004s">
+  </g>
+  <g class="anim" style="animation-delay:2.7s">
+  </g>
+  <g class="anim" style="animation-delay:2.7500000000000004s">
+  </g>
+  <g class="anim" style="animation-delay:2.8000000000000003s">
+  </g>
+  <g class="anim" style="animation-delay:2.8500000000000005s">
+    <rect x="172.0" y="1277" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="1292" dominant-baseline="central" class="step-title">推送查询</text>
+    <text x="232.0" y="1305" dominant-baseline="central" class="step-sub">getupdates</text>
+  </g>
+  <g class="anim" style="animation-delay:2.9000000000000004s">
+    <rect x="172.0" y="1341" width="120" height="40" rx="4" fill="#ffffff" stroke="#6EE7B7" stroke-width="1"/>
+    <text x="232.0" y="1356" dominant-baseline="central" class="step-title">下发进度</text>
+    <text x="232.0" y="1369" dominant-baseline="central" class="step-sub">金额与到账时间</text>
+  </g>
+  <g class="anim" style="animation-delay:2.95s">
+    <rect x="316.0" y="893" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="908" dominant-baseline="central" class="step-title">校验余额</text>
+    <text x="376.0" y="921" dominant-baseline="central" class="step-sub">已结算≥门槛</text>
+  </g>
+  <g class="anim" style="animation-delay:3.0000000000000004s">
+  </g>
+  <g class="anim" style="animation-delay:3.0500000000000003s">
+    <rect x="316.0" y="1021" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="1036" dominant-baseline="central" class="step-title">冻结金额</text>
+    <text x="376.0" y="1049" dominant-baseline="central" class="step-sub">生成提现单</text>
+  </g>
+  <g class="anim" style="animation-delay:3.1000000000000005s">
+    <rect x="316.0" y="1085" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="1100" dominant-baseline="central" class="step-title">调起转账</text>
+    <text x="376.0" y="1113" dominant-baseline="central" class="step-sub">传收款人与金额</text>
+  </g>
+  <g class="anim" style="animation-delay:3.1500000000000004s">
+  </g>
+  <g class="anim" style="animation-delay:3.2s">
+    <rect x="316.0" y="1213" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="1228" dominant-baseline="central" class="step-title">更新提现单</text>
+    <text x="376.0" y="1241" dominant-baseline="central" class="step-sub">成功记账或退回</text>
+  </g>
+  <g class="anim" style="animation-delay:3.2500000000000004s">
+    <rect x="316.0" y="1277" width="120" height="40" rx="4" fill="#ffffff" stroke="#FCD34D" stroke-width="1"/>
+    <text x="376.0" y="1292" dominant-baseline="central" class="step-title">读取提现单</text>
+    <text x="376.0" y="1305" dominant-baseline="central" class="step-sub">按提现单号查</text>
+  </g>
+  <g class="anim" style="animation-delay:3.3000000000000003s">
+  </g>
+  <g class="anim" style="animation-delay:3.3500000000000005s">
+  </g>
+  <g class="anim" style="animation-delay:3.4000000000000004s">
+  </g>
+  <g class="anim" style="animation-delay:3.45s">
+    <rect x="604.0" y="1085" width="120" height="40" rx="4" fill="#ffffff" stroke="#FDA4AF" stroke-width="1"/>
+    <text x="664.0" y="1100" dominant-baseline="central" class="step-title">执行转账</text>
+    <text x="664.0" y="1113" dominant-baseline="central" class="step-sub">到零钱或支付宝</text>
+  </g>
+  <g class="anim" style="animation-delay:3.5000000000000004s">
+    <rect x="604.0" y="1149" width="120" height="40" rx="4" fill="#ffffff" stroke="#FDA4AF" stroke-width="1"/>
+    <text x="664.0" y="1164" dominant-baseline="central" class="step-title">回执回调</text>
+    <text x="664.0" y="1177" dominant-baseline="central" class="step-sub">结果通知商户</text>
+  </g>
+  <!-- 连线 -->
+  <path d="M 292.0 81.0 L 800.0 81.0 Q 808.0 81.0 808.0 89.0 L 808.0 125" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.4s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 292.0 81.0 L 800.0 81.0 Q 808.0 81.0 808.0 89.0 L 808.0 125');animation-delay:0.7s,0.7s"/>
+  <path d="M 748.0 145.0 L 96.0 145.0 Q 88.0 145.0 88.0 153.0 L 88.0 189" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:0.45s"/>
+  <text x="396.0" y="148.0" class="conn-label conn-label-anim" fill="#9ca3af" style="animation-delay:0.55s">投放/分享</text>
+  <path d="M 148.0 209.0 L 224.0 209.0 Q 232.0 209.0 232.0 217.0 L 232.0 253" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.5s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 148.0 209.0 L 224.0 209.0 Q 232.0 209.0 232.0 217.0 L 232.0 253');animation-delay:0.8s,0.8s"/>
+  <path d="M 292.0 273.0 L 748.0 273.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.55s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 292.0 273.0 L 748.0 273.0');animation-delay:0.85s,0.85s"/>
+  <text x="520.0" y="286.0" class="conn-label conn-label-anim" fill="#3b82f6" style="animation-delay:0.65s">返回凭据</text>
+  <path d="M 808.0 293 L 808.0 299.0 Q 808.0 305 802.0 305.0 L 382.0 305.0 Q 376.0 305 376.0 311.0 L 376.0 317" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.6s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 808.0 293 L 808.0 299.0 Q 808.0 305 802.0 305.0 L 382.0 305.0 Q 376.0 305 376.0 311.0 L 376.0 317');animation-delay:0.9s,0.9s"/>
+  <text x="592.0" y="308.0" class="conn-label conn-label-anim" fill="#3b82f6" style="animation-delay:0.7s">绑定关系</text>
+  <path d="M 316.0 337.0 L 96.0 337.0 Q 88.0 337.0 88.0 345.0 L 88.0 381" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:0.65s"/>
+  <text x="180.0" y="340.0" class="conn-label conn-label-anim" fill="#9ca3af" style="animation-delay:0.75s">长轮询等待</text>
+  <path d="M 148.0 401.0 L 172.0 401.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.7s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 148.0 401.0 L 172.0 401.0');animation-delay:1.0s,1.0s"/>
+  <path d="M 292.0 401.0 L 316.0 401.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.75s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 292.0 401.0 L 316.0 401.0');animation-delay:1.05s,1.05s"/>
+  <path d="M 376.0 357 L 376.0 381" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.8s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 376.0 357 L 376.0 381');animation-delay:1.1s,1.1s"/>
+  <path d="M 376.0 421 L 376.0 427.0 Q 376.0 433 370.0 433.0 L 94.0 433.0 Q 88.0 433 88.0 439.0 L 88.0 445" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:0.85s"/>
+  <path d="M 316.0 401.0 L 310.0 401.0 Q 304.0 401.0 304.0 407.0 L 304.0 745.0 Q 304.0 753 296.0 753.0 L 94.0 753.0 Q 88.0 753 88.0 759.0 L 88.0 765" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:0.9s"/>
+  <path d="M 148.0 465.0 L 172.0 465.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:0.95s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 148.0 465.0 L 172.0 465.0');animation-delay:1.25s,1.25s"/>
+  <path d="M 292.0 465.0 L 316.0 465.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.0s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 292.0 465.0 L 316.0 465.0');animation-delay:1.3s,1.3s"/>
+  <path d="M 436.0 465.0 L 460.0 465.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.05s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 436.0 465.0 L 460.0 465.0');animation-delay:1.35s,1.35s"/>
+  <text x="448.0" y="478.0" class="conn-label conn-label-anim" fill="#3b82f6" style="animation-delay:1.1500000000000001s">带推广位</text>
+  <path d="M 520.0 485 L 520.0 491.0 Q 520.0 497 514.0 497.0 L 382.0 497.0 Q 376.0 497 376.0 503.0 L 376.0 509" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.1s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 520.0 485 L 520.0 491.0 Q 520.0 497 514.0 497.0 L 382.0 497.0 Q 376.0 497 376.0 503.0 L 376.0 509');animation-delay:1.4s,1.4s"/>
+  <text x="448.0" y="500.0" class="conn-label conn-label-anim" fill="#3b82f6" style="animation-delay:1.2000000000000002s">券/佣金</text>
+  <path d="M 316.0 529.0 L 292.0 529.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.15s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 316.0 529.0 L 292.0 529.0');animation-delay:1.45s,1.45s"/>
+  <path d="M 172.0 529.0 L 148.0 529.0" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:1.2s"/>
+  <path d="M 88.0 549 L 88.0 555.0 Q 88.0 561 94.0 561.0 L 370.0 561.0 Q 376.0 561 376.0 567.0 L 376.0 573" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:1.25s"/>
+  <text x="232.0" y="564.0" class="conn-label conn-label-anim" fill="#9ca3af" style="animation-delay:1.35s">下单后</text>
+  <path d="M 436.0 593.0 L 460.0 593.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.3s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 436.0 593.0 L 460.0 593.0');animation-delay:1.6s,1.6s"/>
+  <path d="M 520.0 613 L 520.0 619.0 Q 520.0 625 514.0 625.0 L 382.0 625.0 Q 376.0 625 376.0 631.0 L 376.0 637" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.35s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 520.0 613 L 520.0 619.0 Q 520.0 625 514.0 625.0 L 382.0 625.0 Q 376.0 625 376.0 631.0 L 376.0 637');animation-delay:1.65s,1.65s"/>
+  <path d="M 376.0 677 L 376.0 701" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.4s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 376.0 677 L 376.0 701');animation-delay:1.7s,1.7s"/>
+  <path d="M 148.0 785.0 L 172.0 785.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.45s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 148.0 785.0 L 172.0 785.0');animation-delay:1.75s,1.75s"/>
+  <path d="M 292.0 785.0 L 316.0 785.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.5s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 292.0 785.0 L 316.0 785.0');animation-delay:1.8s,1.8s"/>
+  <path d="M 376.0 805 L 376.0 829" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.55s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 376.0 805 L 376.0 829');animation-delay:1.85s,1.85s"/>
+  <path d="M 316.0 849.0 L 292.0 849.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.6s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 316.0 849.0 L 292.0 849.0');animation-delay:1.9s,1.9s"/>
+  <path d="M 172.0 849.0 L 148.0 849.0" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:1.65s"/>
+  <path d="M 148.0 913.0 L 172.0 913.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.7s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 148.0 913.0 L 172.0 913.0');animation-delay:2.0s,2.0s"/>
+  <path d="M 292.0 913.0 L 316.0 913.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.75s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 292.0 913.0 L 316.0 913.0');animation-delay:2.05s,2.05s"/>
+  <path d="M 376.0 933 L 376.0 939.0 Q 376.0 945 370.0 945.0 L 238.0 945.0 Q 232.0 945 232.0 951.0 L 232.0 957" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.8s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 376.0 933 L 376.0 939.0 Q 376.0 945 370.0 945.0 L 238.0 945.0 Q 232.0 945 232.0 951.0 L 232.0 957');animation-delay:2.1s,2.1s"/>
+  <path d="M 172.0 977.0 L 148.0 977.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.85s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 172.0 977.0 L 148.0 977.0');animation-delay:2.15s,2.15s"/>
+  <path d="M 88.0 997 L 88.0 1003.0 Q 88.0 1009 94.0 1009.0 L 370.0 1009.0 Q 376.0 1009 376.0 1015.0 L 376.0 1021" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:1.9s"/>
+  <path d="M 376.0 1061 L 376.0 1085" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:1.95s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 376.0 1061 L 376.0 1085');animation-delay:2.25s,2.25s"/>
+  <path d="M 436.0 1105.0 L 604.0 1105.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:2.0s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 436.0 1105.0 L 604.0 1105.0');animation-delay:2.3s,2.3s"/>
+  <path d="M 664.0 1125 L 664.0 1131.0 Q 664.0 1137 658.0 1137.0 L 94.0 1137.0 Q 88.0 1137 88.0 1143.0 L 88.0 1149" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:2.05s"/>
+  <path d="M 664.0 1125 L 664.0 1149" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:2.1s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 664.0 1125 L 664.0 1149');animation-delay:2.4s,2.4s"/>
+  <path d="M 604.0 1169.0 L 384.0 1169.0 Q 376.0 1169.0 376.0 1177.0 L 376.0 1213" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:2.15s"/>
+  <path d="M 316.0 1233.0 L 96.0 1233.0 Q 88.0 1233.0 88.0 1241.0 L 88.0 1277" fill="none" stroke="#9ca3af" stroke-width="1.3" stroke-dasharray="6 3" marker-end="url(#arrow-async)" class="conn-line-dash" style="animation-delay:2.2s"/>
+  <path d="M 148.0 1297.0 L 172.0 1297.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:2.25s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 148.0 1297.0 L 172.0 1297.0');animation-delay:2.55s,2.55s"/>
+  <path d="M 292.0 1297.0 L 316.0 1297.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:2.3s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 292.0 1297.0 L 316.0 1297.0');animation-delay:2.6s,2.6s"/>
+  <path d="M 376.0 1317 L 376.0 1323.0 Q 376.0 1329 370.0 1329.0 L 238.0 1329.0 Q 232.0 1329 232.0 1335.0 L 232.0 1341" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:2.35s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 376.0 1317 L 376.0 1323.0 Q 376.0 1329 370.0 1329.0 L 238.0 1329.0 Q 232.0 1329 232.0 1335.0 L 232.0 1341');animation-delay:2.65s,2.65s"/>
+  <path d="M 172.0 1361.0 L 148.0 1361.0" fill="none" stroke="#3b82f6" stroke-width="1.3"  marker-end="url(#arrow-sync)" class="conn-line" style="animation-delay:2.4s"/>
+  <circle r="3" fill="url(#glow-sync)" class="flow-dot" style="offset-path:path('M 172.0 1361.0 L 148.0 1361.0');animation-delay:2.7s,2.7s"/>
+  </g>
+</svg>

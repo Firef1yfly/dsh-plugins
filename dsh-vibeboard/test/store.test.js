@@ -763,6 +763,24 @@ test('vibeboardRuntime：收到拍照请求才采集图表小图与 KPI 文字�
   assert.deepEqual(fake.posted.at(-1), { source: 'dsh-vibeboard', type: 'dsh-vibeboard:kpis', kpis: [] })
 })
 
+test('vibeboardRuntime：收到体检请求，回报可见性、视口、页面内容量与图表尺寸', (t) => {
+  const fake = fakeBrowser()
+  t.after(installBrowser(fake))
+  const charts = [{ rect: { width: 400, height: 200 } }, { rect: { width: 0, height: 0 } }]
+  for (const node of charts) node.getBoundingClientRect = () => node.rect
+  Object.assign(globalThis.document, {
+    visibilityState: 'visible',
+    body: { innerText: '今日  PV  410', querySelectorAll: () => new Array(5).fill({}) },
+    querySelectorAll: (selector) => (selector === '[_echarts_instance_]' ? charts : new Array(5).fill({})),
+  })
+  vibeboardRuntime({ data: {}, theme: {}, themeMode: 'light', assets: ASSETS })
+  fake.post({ source: 'dsh-vibeboard', type: 'dsh-vibeboard:health' })
+  assert.deepEqual(fake.posted.at(-1), {
+    source: 'dsh-vibeboard', type: 'dsh-vibeboard:health', visibility: 'visible',
+    viewport: { width: 0, height: 0 }, text: 7, nodes: 5, charts: 2, smallCharts: 1, frames: -1,
+  })
+})
+
 test('normalizeKpis：面板带来的 KPI 读数属于不可信输入——只认字符串和数字，裁到 40 字加省略号，最多 12 条，名字取值都空的丢掉', () => {
   assert.deepEqual(normalizeKpis(undefined), [])
   assert.deepEqual(normalizeKpis({ label: '不是数组', value: '1' }), [])

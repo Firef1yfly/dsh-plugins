@@ -196,6 +196,9 @@ test('插件激活：注册 API 与分享路由、4 个工具、/vibedraw 技能
   plugin.apply(harness.ctx)
 
   assert.deepEqual([...harness.routes.keys()].sort(), [`exact ${API_ROUTE}`, `prefix ${SHARE_ROUTE_PREFIX}`].sort())
+  // 0.3.x 宿主路由默认要会话 cookie：分享页经 relay 受限通道无 cookie 回放，必须显式匿名；面板 API 保持受保护。
+  assert.equal(harness.routes.get(`prefix ${SHARE_ROUTE_PREFIX}`).auth, 'anonymous', '分享页路由须声明 auth: anonymous')
+  assert.equal(harness.routes.get(`exact ${API_ROUTE}`).auth, undefined, '面板 API 路由保持会话保护')
   await waitFor(() => harness.registeredTools.length === TOOL_NAMES.length)
   assert.deepEqual(harness.registeredTools.map((tool) => tool.name), TOOL_NAMES)
 

@@ -140,6 +140,8 @@ export class RelayLink {
     }
     this.raw = raw
     raw.on('open', () => {
+      // open 之前就被 stop()：这条连接不再属于任何人，别再拿身份去注册。
+      if (this.stopped || this.raw !== raw) { try { raw.close() } catch { /* noop */ } return }
       raw.send(JSON.stringify({
         t: 'hello',
         v: PROTOCOL_VERSION,
@@ -149,10 +151,17 @@ export class RelayLink {
         name: this.identity.name,
         dsh: this.identity.dsh,
         gui: this.gui !== false,
+        // 属主重新生成远程码后申请换发 token（旧中转不认就忽略；换发成功后清掉 identity.renewToken）。
+        ...(this.identity.renewToken === true ? { renewToken: true } : {}),
         mounts: this.mountList(),
       }))
     })
-    raw.on('message', (data) => this.onFrame(String(data)))
+    raw.on('message', (data) => {
+      // 已 stop()（this.raw 已清空）之后迟到的帧一律丢弃：hello 确认会给 socket 装适配器，
+      // socket 没了就是 TypeError；异常冒泡出 ws 监听器 = 宿主进程退出。
+      if (this.stopped || this.raw !== raw) return
+      try { this.onFrame(String(data)) } catch (error) { this.log('relay', `处理中转帧异常: ${error?.message ?? error}`) }
+    })
     raw.on('close', () => {
       const wasConnected = this.connected
       const since = this.connectedSince

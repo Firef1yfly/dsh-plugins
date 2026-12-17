@@ -16,6 +16,9 @@ import { GuiBridge } from '../lib/bridge.js'
 import { createPipePair } from '../lib/pipe.js'
 import { generateCode } from '../lib/protocol.js'
 import { registerFileRoute, fileRouteKey } from '../lib/file-route.js'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { BRIDGE_AUTH_HEADER, createPeerAdmission } from '../lib/peer-admission.js'
 
 const logs = []
 const log = (kind, text) => {
@@ -30,6 +33,24 @@ const fail = (message) => {
 
 /* ── fake origin (stands in for the host's real webserver) ───────────── */
 const originMuxs = new Set()
+/**
+ * 准入模式：cookie = 0.2.x 宿主（桥接用 authenticatedUrl 铸 cookie）；peer = 0.3.x 宿主
+ * （桥接附插件登记的验证器密钥头）。仿 0.3.x WebServer：required 路由没有有效会话一律 401，
+ * 这里真的校验，两种模式都要能过。
+ */
+const AUTH_MODE = process.env.GUI_SMOKE_AUTH === 'peer' ? 'peer' : 'cookie'
+const fakePeer = { principal: { kind: 'owner' }, signal: new AbortController().signal, dispose: async () => {} }
+const providers = new Set()
+const connection = AUTH_MODE === 'peer'
+  ? {
+    createPeer: () => fakePeer,
+    authentication: { register: (provider) => { providers.add(provider); return () => providers.delete(provider) } },
+  }
+  : { authenticatedUrl: (base) => base + '?token=t0k' }
+/** 仿 WebServer 的 authorize：cookie 模式认桥接铸的 cookie；peer 模式逐个问验证器，谁返回存活 Peer 谁准入。 */
+const admitted = (headers) => (AUTH_MODE === 'peer'
+  ? [...providers].some((provider) => provider.authenticate({ headers }) === fakePeer)
+  : String(headers.cookie ?? '').includes('dshsession_v1=sig.abc.def'))
 // Host-side file route, registered like index.js production wiring does
 // (prefix route on the host's own web server).
 const tmpFile = `${os.tmpdir()}/dsh-remote-relay-smoke-${randomUUID().slice(0, 8)}.md`
@@ -45,6 +66,12 @@ const origin = http.createServer((req, res) => {
   const chunks = []
   req.on('data', (c) => chunks.push(c))
   req.on('end', () => {
+    const tokenExchange = AUTH_MODE === 'cookie' && url.pathname === '/' && url.searchParams.get('token') === 't0k'
+    if (!admitted(req.headers) && !tokenExchange) {
+      res.writeHead(401, { 'content-type': 'text/plain' })
+      res.end('unauthorized')
+      return
+    }
     if (url.pathname === '/' && url.searchParams.get('token') === 't0k') {
       res.writeHead(303, {
         'set-cookie': 'dshsession_v1=sig.abc.def; Max-Age=30; Path=/; HttpOnly; SameSite=Strict',
@@ -68,6 +95,7 @@ const origin = http.createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({
         cookie: req.headers.cookie ?? null,
+        authHeader: req.headers[BRIDGE_AUTH_HEADER] ?? null,
         method: req.method,
         bodyText: body.toString('utf8'),
         originHeader: req.headers.origin ?? null,
@@ -80,6 +108,11 @@ const origin = http.createServer((req, res) => {
 })
 const originWss = new WebSocketServer({ noServer: true })
 origin.on('upgrade', (req, socket, head) => {
+  if (!admitted(req.headers)) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 12\r\n\r\nunauthorized')
+    socket.destroy()
+    return
+  }
   originWss.handleUpgrade(req, socket, head, (raw) => {
     originMuxs.add(raw)
     raw.on('message', (data) => {
@@ -135,10 +168,12 @@ const offFileRoute = registerFileRoute({
 })
 
 const originPort = await new Promise((resolve) => { origin.listen(0, '127.0.0.1', () => resolve(origin.address().port)) })
+const peerAdmission = AUTH_MODE === 'peer' ? createPeerAdmission({ services: { connection: () => connection }, log }) : undefined
 const bridge = new GuiBridge({
   services: {
     webServer: () => ({ getOrigin: () => `http://127.0.0.1:${originPort}` }),
-    connection: () => ({ authenticatedUrl: (base) => base + '?token=t0k' }),
+    connection: () => connection,
+    peerAdmission: AUTH_MODE === 'peer' ? (force) => peerAdmission.headers(force) : undefined,
   },
   log,
 })
@@ -239,15 +274,25 @@ const echo = await fetch(`${base}/api/echo`, {
   headers: {
     'cookie': 'attacker=own-session',
     'origin': 'https://dsh.skillpie.cn',
+    'x-dsh-remote-relay-bridge-auth': 'forged-by-visitor',
     'content-type': 'application/json',
   },
   body: JSON.stringify({ hello: 'gui' }),
 })
 const echoData = await echo.json()
-if (echoData.cookie !== 'dshsession_v1=sig.abc.def') fail(`bridge cookie not injected for origin: ${echoData.cookie}`)
+if (echo.status !== 200) fail(`bridge request not admitted by origin: ${echo.status}`)
+if (AUTH_MODE === 'peer') {
+  // 访客伪造的同名准入头必须被剥掉、换成桥接自己的密钥头；且不再附带任何 cookie。
+  if (echoData.cookie !== null) fail(`peer admission must not attach a cookie: ${echoData.cookie}`)
+  if (typeof echoData.authHeader !== 'string' || echoData.authHeader.length < 32) fail(`bridge admission header missing: ${echoData.authHeader}`)
+  if (echoData.authHeader === 'forged-by-visitor') fail('visitor-forged admission header must be stripped')
+} else {
+  if (echoData.cookie !== 'dshsession_v1=sig.abc.def') fail(`bridge cookie not injected for origin: ${echoData.cookie}`)
+  if (echoData.authHeader !== null) fail(`cookie admission must not attach the peer header: ${echoData.authHeader}`)
+}
 if (echoData.originHeader !== null) fail(`origin header leaked to origin: ${echoData.originHeader}`)
 if (echoData.bodyText !== '{"hello":"gui"}') fail(`body not proxied: ${echoData.bodyText}`)
-log('test', 'bridge cookie injection + visitor cookie/origin stripping + POST body ok')
+log('test', `bridge ${AUTH_MODE} admission + visitor cookie/origin/admission-header stripping + POST body ok`)
 
 // 4. assets proxied
 const asset = await fetch(`${base}/assets/app.js`)
@@ -274,6 +319,15 @@ if (echoBack2.toString() !== 'second-frame') fail('second splice frame wrong')
 ws.close()
 log('test', 'multi-frame splice ok')
 
+// 5b. （仅 peer 模式）宿主撤掉验证器登记 → 401 → 桥接重新登记一次后重试成功
+if (AUTH_MODE === 'peer') {
+  providers.clear()
+  const again = await fetch(`${base}/api/echo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+  if (again.status !== 200) fail(`re-registered admission should recover from 401, got ${again.status}`)
+  if (providers.size !== 1) fail(`provider should be re-registered exactly once, got ${providers.size}`)
+  log('test', 'peer admission: 401 → withdraw + re-register → ok')
+}
+
 // 6. host offline → interstitial
 hostEnd.close()
 await delay(150)
@@ -293,4 +347,13 @@ core.detachAll()
 bridge.detach()
 console.log('GUI SMOKE OK — all checks passed')
 console.log(logs.map((l) => '  ' + l).join('\n'))
+console.log(`（准入模式：${AUTH_MODE === 'peer' ? '0.3.x Peer 准入' : '0.2.x cookie 准入'}）`)
+// 默认先跑 cookie 模式（0.2.x 宿主），再自动跑一遍 peer 模式（0.3.x 宿主）；两种准入都要绿。
+if (AUTH_MODE === 'cookie') {
+  const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+    stdio: 'inherit',
+    env: { ...process.env, GUI_SMOKE_AUTH: 'peer' },
+  })
+  process.exit(child.status ?? 1)
+}
 process.exit(0)

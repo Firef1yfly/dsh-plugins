@@ -1645,6 +1645,8 @@ export default {
           child.webServer.register({
             kind: 'prefix',
             path: SHARE_ROUTE_PREFIX,
+            // 0.3.x 宿主的路由默认 required（要会话 cookie），而分享页经 relay 受限通道无 cookie 回放：必须显式匿名。
+            auth: 'anonymous',
             handler: createShareHandler({ service, open: (share, options) => openShare(service, share, options) }),
           }),
         'dsh-vibeboard: share pages',

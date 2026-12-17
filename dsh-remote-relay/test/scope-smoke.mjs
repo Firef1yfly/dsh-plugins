@@ -145,6 +145,31 @@ console.log('A. 中转面：受限挂载路由')
   check('A1 gui:false：/s/<token> 与 /<code>（仅别名入口）在，不挂 mux 升级', ack.ok === true && relayWeb.routes.has(`prefix:/s/${TOKEN}`) && relayWeb.routes.has(`prefix:/${code}`) && !relayWeb.upgrades.has(`/${code}/api/remote.mux`))
   check('A1 确认帧带 features=mounts 与逐条挂载结果', Array.isArray(ack.features) && ack.features.includes('mounts') && ack.mounts?.[0]?.token === TOKEN && ack.mounts[0].ok === true)
 
+  // A1d 中转侧换发 token（hello.renewToken）：另起 hostId，不动 scope-host 的连接。
+  {
+    const register = async (hostId, code2, token, renewToken = false) => {
+      const [hostSide2, coreSide2] = createPipePair()
+      const got = []
+      hostSide2.onMessage((data) => { got.push(JSON.parse(String(data))) })
+      core.acceptHostSocket(coreSide2)
+      hostSide2.send({ ...hello, hostId, code: code2, token, ...(renewToken ? { renewToken: true } : {}) })
+      const ack2 = await waitFor(() => got.find((frame) => frame.t === 'hello'), 3000, `hello 确认 ${hostId}`)
+      return ack2
+    }
+    const codeA = generateCode()
+    const codeB = generateCode()
+    const first = await register('renew-host', codeA, '')
+    check('A1d 首次注册（空 token）换发 token，码 A 路由在', first.ok === true && typeof first.token === 'string' && first.token.length > 0 && relayWeb.routes.has(`prefix:/${codeA}`), JSON.stringify(first))
+    const rotated = await register('renew-host', codeB, first.token, true)
+    check('A1d 带旧 token + renewToken：换发新 token，码改绑到 B、A 的路由撤掉', rotated.ok === true && typeof rotated.token === 'string' && rotated.token !== first.token && relayWeb.routes.has(`prefix:/${codeB}`) && !relayWeb.routes.has(`prefix:/${codeA}`), JSON.stringify(rotated))
+    const stale = await register('renew-host', generateCode(), first.token)
+    check('A1d 换发后再拿旧 token 注册：按 token 不符拒绝，新码不生效', stale.ok === false && /different token/.test(stale.error ?? ''), JSON.stringify(stale))
+    const codeC = generateCode()
+    const plain1 = await register('renew-host-b', codeC, '')
+    const plain2 = await register('renew-host-b', codeC, plain1.token)
+    check('A1d 不带 renewToken 的重连：token 原样保留', plain1.ok === true && plain2.ok === true && plain2.token === plain1.token, JSON.stringify(plain2))
+  }
+
   // 别名入口 /<code>/<看板名>/…：与 /s/<token>/… 是同一个受限通道。
   const aliasPending = request(relayPort, { path: `/${code}/${enc(SLUG)}/page?x=1` }).catch((error) => ({ error }))
   const aliasFrame = await waitFor(() => requests().at(-1), 3000, '别名 hreq')

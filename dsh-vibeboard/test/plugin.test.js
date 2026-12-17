@@ -743,6 +743,9 @@ test('plugin.apply：注册 API 与本地 ECharts 路由，同源校验，注册
     [...harness.routes.keys()].sort(),
     [`exact ${API_ROUTE}`, `exact ${ECHARTS_ROUTE}`, `prefix ${SHARE_ROUTE_PREFIX}`].sort(),
   )
+  // 0.3.x 宿主路由默认要会话 cookie：分享页经 relay 受限通道无 cookie 回放，必须显式匿名；面板 API 保持受保护。
+  assert.equal(harness.routes.get(`prefix ${SHARE_ROUTE_PREFIX}`).auth, 'anonymous', '分享页路由须声明 auth: anonymous')
+  assert.equal(harness.routes.get(`exact ${API_ROUTE}`).auth, undefined, '面板 API 路由保持会话保护')
   assert.ok(harness.injected.some((names) => names.includes('tools')), '助手工具是可选依赖')
   assert.ok(harness.injected.some((names) => names.includes('skills')), '技能是可选依赖')
 

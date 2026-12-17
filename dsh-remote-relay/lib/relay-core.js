@@ -160,6 +160,9 @@ export class RelayCore {
       this.enterDisposers.push(this.webServer.register({
         kind: 'prefix',
         path: '/dsh-remote-relay-enter',
+        // 0.3.x 宿主的路由默认 required（要会话 cookie），访客手里没有：面向访客的路由
+        // （/<code>、/s/<token>、输码页、mux 升级）都显式声明匿名；0.2.x 宿主忽略这个字段。
+        auth: 'anonymous',
         handler: (req, res) => {
           try { this.serveEnter(req, res) } catch (error) {
             this.log('relay', `输码页请求失败（已隔离）: ${error?.message ?? error}`)
@@ -382,7 +385,10 @@ i.focus();
     if (codeOwner !== undefined && codeOwner !== hostId && this.hosts.get(codeOwner)) {
       return fail('code already in use')
     }
-    const minted = token === '' || existing?.tokenHash !== hashToken(token)
+    // 宿主换码时可申请换发 token（hello.renewToken）：旧 token 校验通过才换。换过之后，
+    // 还拿着旧 token 的连接/身份副本再注册就是「token 不符」，再也顶不掉正主。
+    const minted = token === '' || existing?.tokenHash !== hashToken(token) ||
+      (hello.renewToken === true && existing?.tokenHash === hashToken(token))
     const newToken = minted ? randomBytes(24).toString('hex') : token
     if (existing?.offlineTimer) this.disposeTimer(existing.offlineTimer)
     if (existing?.socket && existing.socket !== socket) existing.socket.close()
@@ -437,6 +443,7 @@ i.focus();
         // the /<code> HTTP prefix itself is registered by ensureCodeRoute.
         host.routes.push(this.webServer.registerUpgrade({
           path: `/${code}/api/remote.mux`,
+          auth: 'anonymous', // 访客路由，见 /dsh-remote-relay-enter 处注释
           handler: (req, upgradeSocket, head) => {
             try { this.acceptWsSplice(req, upgradeSocket, head, host) } catch (error) {
               this.log('relay', `访客升级失败（已隔离）: ${error?.message ?? error}`)
@@ -507,6 +514,7 @@ i.focus();
     host.codeRoute = this.webServer.register({
       kind: 'prefix',
       path: `/${code}`,
+      auth: 'anonymous', // 访客路由，见 /dsh-remote-relay-enter 处注释
       handler: (req, res) => {
         try { this.proxyHttp(req, res, code, host) } catch (error) {
           this.log('relay', `代理请求失败（已隔离）: ${error?.message ?? error}`)
@@ -582,6 +590,7 @@ i.focus();
         mount.disposer = this.webServer.register({
           kind: 'prefix',
           path: `${MOUNT_PUBLIC_PREFIX}${token}`,
+          auth: 'anonymous', // 访客路由，见 /dsh-remote-relay-enter 处注释
           handler: (req, res) => {
             try { this.proxyScoped(req, res, mount, host) } catch (error) {
               this.log('relay', `受限代理请求失败（已隔离）: ${error?.message ?? error}`)
@@ -1882,4 +1891,3 @@ export function serveServiceWorker(req, res) {
   })
   res.end(serviceWorkerScript())
 }
-

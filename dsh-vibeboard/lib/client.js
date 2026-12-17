@@ -18,6 +18,7 @@ window.__ModuleLoader__.load({
     var PREVIEW_MESSAGE = "dsh-vibeboard:preview";
     var QUERY_MESSAGE = "dsh-vibeboard:query";
     var KPIS_MESSAGE = "dsh-vibeboard:kpis";
+    var HEALTH_MESSAGE = "dsh-vibeboard:health";
     // 点「AI 解读」时现向页面要一次 KPI 读数，最多等这么久：页面没回话（旧页面、脚本坏了）就不带指标照常解读。
     var KPIS_WAIT_MS = 500;
     // 页面提交过的参数取值按看板记在本机：回来还是上次查的那一批，面板上的刷新与定时刷新也沿用。
@@ -27,6 +28,8 @@ window.__ModuleLoader__.load({
     var PREVIEW_TTL = 5 * 60 * 1000;
     // 页面看门狗：页面交给 iframe 后这么久还没喊 ready、iframe load 完这么久还没喊、推了数据这么久还没回执，都当这片页面没起来，重建 iframe。
     // 等 ready 放得宽（桌面端可能要新起一个渲染进程）；自动重建的次数有上限，到顶就换成带「重试」的失败态，不无限转圈。
+    var HEALTH_DELAY = 1200;
+    var HEALTH_SETTLE = 150;
     var READY_TIMEOUT_MS = 6000;
     var LOAD_TIMEOUT_MS = 2000;
     var ACK_TIMEOUT_MS = 5000;
@@ -86,6 +89,11 @@ window.__ModuleLoader__.load({
       retry: "重试",
       reloadPage: "重新加载页面",
       pageReloaded: "页面刚才没有响应（{reason}），已自动重新加载 {count} 次",
+      pageUnhealthy: "看板页面可能没有画出来（{reason}）。视口 {viewport}，文字 {text} 字，元素 {nodes} 个，图表 {charts} 尺寸过小，半秒 {frames} 帧。点「重新加载」再试；仍不行请把这行提示发给开发者。",
+      "pageUnhealthy.hidden": "页面处于后台或被隐藏",
+      "pageUnhealthy.viewport": "页面尺寸接近 0",
+      "pageUnhealthy.empty": "页面脚本没有渲染出内容",
+      "pageUnhealthy.charts": "图表容器尺寸为 0",
       pageUnresponsive: "页面没有响应（{reason}），已自动重新加载 {count} 次仍未恢复",
       "pageUnresponsive.ready": "页面脚本没有启动",
       "pageUnresponsive.ack": "页面没有收到数据",
@@ -246,6 +254,11 @@ window.__ModuleLoader__.load({
       retry: "Retry",
       reloadPage: "Reload page",
       pageReloaded: "The page stopped responding ({reason}) and was reloaded automatically {count} time(s)",
+      pageUnhealthy: "The board may not be painted ({reason}). Viewport {viewport}, {text} characters, {nodes} elements, {charts} charts too small, {frames} frames in half a second. Click Reload page; if it persists, send this notice to the developer.",
+      "pageUnhealthy.hidden": "the page is hidden or in the background",
+      "pageUnhealthy.viewport": "the page has almost no size",
+      "pageUnhealthy.empty": "the page script rendered nothing",
+      "pageUnhealthy.charts": "chart containers have no size",
       pageUnresponsive: "The page is not responding ({reason}); reloaded it {count} time(s) without recovery",
       "pageUnresponsive.ready": "the page script never started",
       "pageUnresponsive.ack": "the page never received its data",
@@ -2320,6 +2333,7 @@ window.__ModuleLoader__.load({
         function (reason) {
           clearTimeout(live.watchdog);
           clearTimeout(live.ackTimer);
+          clearTimeout(live.healthTimer);
           // 手动重载不算「没响应」：重新计数、不留提示。
           var manual = reason === "manual";
           // 自动重建累加；手动重载只把计数清零（它自己是用户点的，不占自动重建的额度）。
@@ -2333,6 +2347,8 @@ window.__ModuleLoader__.load({
           }
           live.ready = false;
           live.acked = false;
+          live.healthDone = false; // 重建的 iframe：体检重新来
+          live.healthRetry = 0;
           pair[1](function (prev) {
             return Object.assign({}, prev, { frameKey: prev.frameKey + 1, pageNotice: manual ? "" : t("pageReloaded", { reason: reasonText, count: live.reloads }) });
           });
@@ -2373,6 +2389,7 @@ window.__ModuleLoader__.load({
         return function () {
           clearTimeout(live.watchdog);
           clearTimeout(live.ackTimer);
+          clearTimeout(live.healthTimer);
         };
       }, []);
       // 切回面板时主动重绘一次。面板卸载（切到别的会话）再挂回来，iframe 是全新的元素、页面会重新装；
@@ -2538,6 +2555,8 @@ window.__ModuleLoader__.load({
               if (result.srcdoc) {
                 live.ready = false; // 换了新页面：等它再喊一次 ready
                 live.reloads = 0; // 自动重建从这次换页面重新数
+                live.healthDone = false; // 新页面：体检重新来
+                live.healthRetry = 0;
                 watch.current.arm();
               }
               if (result.lineOffsets) live.lineOffsets = result.lineOffsets;
@@ -2579,6 +2598,8 @@ window.__ModuleLoader__.load({
               if (result.srcdoc) {
                 live.ready = false; // 换了新页面：等它再喊一次 ready
                 live.reloads = 0;
+                live.healthDone = false; // 新页面：体检重新来
+                live.healthRetry = 0;
                 watch.current.arm();
               }
               if (result.lineOffsets) live.lineOffsets = result.lineOffsets;
@@ -2646,6 +2667,48 @@ window.__ModuleLoader__.load({
         [refresh]
       );
 
+      // 体检。桌面端偶发「页面活着、数据也收到了，屏幕上却是一片空白」，看门狗看不出来（ready 与回执都正常），
+      // 沙箱 iframe 的控制台也读不到。所以数据送达后：先把 iframe 挪 1px 再挪回来（逼外层重新排版、重新合成这一层），
+      // 再请页面自己量一遍（可见性、视口、DOM 内容量、图表尺寸、半秒内走了几帧）。
+      // 量出来不对就把事实写在提示条里，排障不用猜；旧运行时不认这条消息，不回就什么都不显示。
+      var nudgeFrame = React.useCallback(function () {
+        var frame = frameRef.current;
+        if (!frame || !frame.style) return;
+        var later = typeof requestAnimationFrame === "function" ? requestAnimationFrame : function (fn) { setTimeout(fn, 16); };
+        frame.style.width = "calc(100% - 1px)";
+        later(function () { later(function () { frame.style.width = ""; }); });
+      }, []);
+      var scheduleHealth = React.useCallback(function () {
+        clearTimeout(live.healthTimer);
+        if (live.healthDone || !live.ready || !live.pageAcks) return;
+        live.healthDone = true;
+        live.healthTimer = setTimeout(function () {
+          if (!aliveRef.current) return;
+          nudgeFrame();
+          setTimeout(function () { if (aliveRef.current) postToFrame(frameRef.current, { type: HEALTH_MESSAGE }); }, HEALTH_SETTLE);
+        }, HEALTH_DELAY);
+      }, [nudgeFrame]);
+      var onHealth = function (report) {
+        if (!report || typeof report !== "object") return;
+        var viewport = report.viewport || {};
+        var problem = report.visibility === "hidden" ? "hidden"
+          : !(viewport.width >= 50 && viewport.height >= 50) ? "viewport"
+          : !(report.text > 0) && !(report.nodes > 0) ? "empty"
+          : report.charts > 0 && report.smallCharts === report.charts ? "charts"
+          : "";
+        if (!problem) return;
+        // 还不对：再给一次机会（重画 + 重新量），仍不对就把事实写出来。
+        live.healthRetry = (live.healthRetry || 0) + 1;
+        if (live.healthRetry <= 1) {
+          nudgeFrame();
+          live.healthTimer = setTimeout(function () {
+            if (aliveRef.current) postToFrame(frameRef.current, { type: HEALTH_MESSAGE });
+          }, HEALTH_DELAY);
+          return;
+        }
+        patch({ pageNotice: t("pageUnhealthy", { reason: t("pageUnhealthy." + problem), viewport: (viewport.width || 0) + "×" + (viewport.height || 0), text: report.text || 0, nodes: report.nodes || 0, charts: (report.charts || 0) + "/" + (report.smallCharts || 0), frames: report.frames }) });
+      };
+
       // 页面里的运行时就绪后会打招呼：这时（以及 iframe load 时）补推数据与主题。
       React.useEffect(
         function () {
@@ -2675,6 +2738,10 @@ window.__ModuleLoader__.load({
               live.acked = true;
               live.reloads = 0;
               clearTimeout(live.ackTimer);
+              // 页面说数据收到了，不等于屏幕上画出来了：稍后请它量一次自身状态（见 checkHealth）。
+              scheduleHealth();
+            } else if (event.data.type === HEALTH_MESSAGE) {
+              onHealth(event.data);
             } else if (event.data.type === ERROR_MESSAGE) {
               // 页面脚本报错：沙箱 iframe 是不透明源，控制台日志也看不到，只能靠页面里的运行时转报。
               patch({
@@ -2696,7 +2763,7 @@ window.__ModuleLoader__.load({
             if (live.kpiWaiter) live.kpiWaiter([]);
           };
         },
-        [pushData, pushTheme, savePreview, runQuery]
+        [pushData, pushTheme, savePreview, runQuery, scheduleHealth]
       );
       React.useEffect(function () {
         pushTheme();

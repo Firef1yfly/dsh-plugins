@@ -84,6 +84,8 @@ function makeCtx(credentials) {
     },
   }
   const ctx = {
+    emitted: [],
+    emit(event, payload) { ctx.emitted.push({ event, payload }) },
     get(name) {
       if (name === 'credentials') return credentials
       if (name === 'webServer') return webServer
@@ -207,6 +209,7 @@ try {
   assert.equal(installed.json.result.status, 'installed')
   assert.equal(installed.json.result.path, join(skillRoot, 'grill'))
   assert.equal(await readFile(join(skillRoot, 'grill', 'SKILL.md'), 'utf8'), '---\nname: Grill\n---\n# Grill\n')
+  assert.deepEqual(ctx.emitted.at(-1), { event: 'plugin-manager/changed', payload: { reason: 'skills' } }, '装完广播让宿主斜杠目录当场失效')
   const again = await post({ action: 'install', name: 'grill' })
   assert.equal(again.json.result.status, 'already-installed')
   const installedList = await post({ action: 'installed' })

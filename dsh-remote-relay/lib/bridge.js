@@ -6,14 +6,22 @@
  * GUI — sessions, tools, deliverables, the mux WebSocket — exactly as the
  * owner does locally.
  *
- * Authentication: the bridge mints one owner session cookie from the process
- * launch token (`connection.authenticatedUrl`) and attaches it to every
- * loopback request; a 401 forces one re-mint. Request headers that would
- * otherwise break the loopback trust fence (`origin`, `referer`, `sec-*`,
- * `host`, hop-by-hop) are stripped, leaving a plain owner request.
+ * Authentication, per host generation:
+ * - 0.2.x: the bridge mints one owner session cookie from the process launch
+ *   token (`connection.authenticatedUrl`) and attaches it to every loopback
+ *   request; a 401 forces one re-mint.
+ * - 0.3.x (that entry is gone): the plugin registers an AuthenticationProvider
+ *   holding an owner Peer (lib/peer-admission.js) and the bridge attaches the
+ *   provider's process-private key header instead; a 401 withdraws and
+ *   re-registers the admission once.
+ * Request headers that would otherwise break the loopback trust fence
+ * (`origin`, `referer`, `sec-*`, `host`, hop-by-hop) are stripped, leaving a
+ * plain owner request. The admission header is stripped from visitor input as
+ * well, so only the bridge itself can ever present it.
  */
 import WebSocket from 'ws'
 import { encodeBin, decodeBin } from './protocol.js'
+import { BRIDGE_AUTH_HEADER } from './peer-admission.js'
 
 const MAX_REQUEST_BODY = 64 * 1024 * 1024
 const READ_TIMEOUT_MS = 30_000
@@ -30,6 +38,7 @@ const STRIP_HEADERS = new Set([
   'transfer-encoding', 'upgrade', 'accept-encoding', 'content-length',
   'sec-websocket-key', 'sec-websocket-version', 'sec-websocket-extensions',
   'sec-websocket-accept', 'sec-websocket-protocol',
+  BRIDGE_AUTH_HEADER,
 ])
 
 /** ws message data (string | Buffer | Buffer[] | ArrayBuffer) → Buffer. */
@@ -53,7 +62,8 @@ function sanitizeHeaders(headers = {}) {
 
 export class GuiBridge {
   /**
-   * @param services { webServer(): object|undefined, connection(): object|undefined }
+   * @param services { webServer(): object|undefined, connection(): object|undefined,
+   *   peerAdmission(force): object|undefined }
    * @param log fn(kind, text)
    */
   constructor({ services, log = () => {} }) {
@@ -62,6 +72,8 @@ export class GuiBridge {
     /** channel → { channel, offMessage, offClose } */
     this.channels = new Map()
     this.cookieHeader = undefined
+    /** 回环请求附带的准入头缓存：0.2.x 是 { cookie }，0.3.x 是桥接密钥头。 */
+    this.authHeaders = undefined
     this.httpHandlers = new Map()
     this.wsPipes = new Map()
     this.seq = 0
@@ -189,6 +201,24 @@ export class GuiBridge {
     }
   }
 
+  /**
+   * 回环请求要附带的准入头。按宿主能力分流：还留着 authenticatedUrl 的旧宿主走 cookie，
+   * 0.3.x 走插件登记的 Peer 准入（peer-admission.js）。force 为真时丢弃缓存重新来过。
+   */
+  async ensureAuth(force = false) {
+    if (!force && this.authHeaders) return this.authHeaders
+    const connection = this.services.connection?.()
+    if (typeof connection?.authenticatedUrl === 'function') {
+      const cookie = await this.ensureSession(force)
+      this.authHeaders = { cookie }
+    } else {
+      const headers = this.services.peerAdmission?.(force)
+      if (!headers) throw new Error('宿主机未提供会话准入（需要 0.2.x 的 authenticatedUrl 或 0.3.x 的 Peer 准入）')
+      this.authHeaders = headers
+    }
+    return this.authHeaders
+  }
+
   async onHttpRequest(frame, channel) {
     const { id, m, p } = frame
     if (typeof id !== 'string' || typeof m !== 'string' || typeof p !== 'string') return
@@ -205,7 +235,7 @@ export class GuiBridge {
     try {
       const origin = this.origin()
       if (!origin) throw new Error('webServer 服务不可用')
-      let cookie = await this.ensureSession()
+      let auth = await this.ensureAuth()
       // body 就绪后再发 fetch：hend 之前 entry.chunks 可能还是空的。
       await Promise.race([
         entry.ready,
@@ -214,7 +244,7 @@ export class GuiBridge {
       let status
       let res
       for (let attempt = 0; attempt < 2; attempt++) {
-        const headers = { ...sanitizeHeaders(frame.h), cookie }
+        const headers = { ...sanitizeHeaders(frame.h), ...auth }
         // 标记「这是经隧道来的访客请求」：在 relay 剥头之后才加，访客删不掉；宿主侧据此
         // 拒绝只属主可用的接口（属主 API）。本机页面发不出这个头——跨源自定义头要先过预检。
         headers['x-dsh-remote-relay-visitor'] = '1'
@@ -235,8 +265,8 @@ export class GuiBridge {
         }
         status = res.status
         if (status !== 401) break
-        // Session expired or invalid: mint a fresh one and retry once.
-        cookie = await this.ensureSession(true)
+        // Session expired / admission withdrawn: mint or register afresh and retry once.
+        auth = await this.ensureAuth(true)
       }
       const outHeaders = {}
       res.headers.forEach((value, name) => {
@@ -297,10 +327,10 @@ export class GuiBridge {
       return
     }
     // The mux WS often races the first HTTP request (cached document), so
-    // mint the owner session here too; a stale cookie re-mints once on 401.
-    let cookie
+    // establish the owner admission here too; a 401 drops it for the next attempt.
+    let auth
     try {
-      cookie = await this.ensureSession()
+      auth = await this.ensureAuth()
     } catch (error) {
       channel.send({ t: 'wfail', id, error: `会话铸造失败: ${error?.message ?? error}` })
       return
@@ -310,7 +340,7 @@ export class GuiBridge {
       inner = new WebSocket(origin + p, {
         headers: {
           ...sanitizeHeaders(frame.h),
-          cookie,
+          ...auth,
         },
         handshakeTimeout: 10_000,
         maxPayload: 64 * 1024 * 1024,
@@ -354,9 +384,10 @@ export class GuiBridge {
     })
     inner.on('unexpected-response', (_req, res) => {
       if (pipe.closed) return
-      if (res.statusCode === 401 && this.cookieHeader === cookie) {
-        // Stale owner session: drop it so the next attempt re-mints.
+      if (res.statusCode === 401) {
+        // Stale owner session / withdrawn admission: drop it so the next attempt starts over.
         this.cookieHeader = undefined
+        this.authHeaders = undefined
       }
     })
     inner.on('error', (error) => {

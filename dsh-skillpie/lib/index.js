@@ -179,7 +179,7 @@ export function createOpenExternal({ platform = process.platform, run = execFile
 }
 
 export async function dispatch(deps, body) {
-  const { auth, market, publisher, openExternal, baseUrl } = deps
+  const { auth, market, publisher, openExternal, baseUrl, notifySkillsChanged } = deps
   const action = typeof body?.action === 'string' ? body.action : ''
   switch (action) {
     case 'ping':
@@ -225,11 +225,19 @@ export async function dispatch(deps, body) {
     case 'installed':
       return { ok: true, skills: await market.installed() }
     case 'install':
-      return { ok: true, result: await market.install(requireName(body.name), { update: body.update === true }) }
+      {
+        const result = await market.install(requireName(body.name), { update: body.update === true })
+        notifySkillsChanged?.() // 宿主斜杠菜单按会话缓存技能目录,装完广播一次让它当场重取
+        return { ok: true, result }
+      }
     case 'install-if-unlocked':
       return { ok: true, ...(await market.installIfUnlocked(requireName(body.name))) }
     case 'purchase':
-      return { ok: true, ...(await market.purchase(requireSkillId(body.id), requireName(body.name), { update: body.update === true })) }
+      {
+        const result = await market.purchase(requireSkillId(body.id), requireName(body.name), { update: body.update === true })
+        notifySkillsChanged?.()
+        return { ok: true, ...result }
+      }
     case 'purchases':
       return { ok: true, purchases: await market.purchases() }
     // 充值 / 会员(微信支付):档位表给面板展示用,下单/查单/取消都由宿主带 token 打站点
@@ -250,7 +258,11 @@ export async function dispatch(deps, body) {
     case 'skill-file':
       return { ok: true, ...(await market.skillFile(requireName(body.name))) }
     case 'uninstall':
-      return { ok: true, result: await market.uninstall(requireName(body.name)) }
+      {
+        const result = await market.uninstall(requireName(body.name))
+        notifySkillsChanged?.()
+        return { ok: true, result }
+      }
     case 'open-external': {
       const url = siteUrl(baseUrl, body.kind, body.name)
       await openExternal(url)
@@ -358,7 +370,11 @@ export default {
     const skillRoot = typeof cfg.skillRoot === 'string' && cfg.skillRoot.trim() ? cfg.skillRoot.trim() : undefined
     const market = createMarket({ skillRoot, baseUrl, getToken: () => auth.token() })
     const publisher = createPublisher({ skillRoot, baseUrl, getToken: () => auth.token() })
-    const deps = { auth, market, publisher, openExternal: createOpenExternal(), baseUrl }
+    const deps = { auth, market, publisher, openExternal: createOpenExternal(), baseUrl,
+      // 装完/卸完技能广播 plugin-manager/changed:宿主 ui-skill 的斜杠目录按会话缓存,
+      // 只有插件变动/预设切换/连接重置才失效;借这条已白名单的广播让当前会话当场重取,
+      // 不用新开会话(广播沿 cordis 事件冒泡到宿主根上下文,由 api-remotes 转发给客户端)。
+      notifySkillsChanged: () => { try { ctx.emit('plugin-manager/changed', { reason: 'skills' }) } catch { /* 没有 emit 通道就退回旧行为 */ } } }
 
     ctx.effect(() => () => {}, 'dsh-skillpie: lifetime')
 

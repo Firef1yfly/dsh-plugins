@@ -54,6 +54,7 @@ window.__ModuleLoader__.load({
       restoreDone: "已补齐：找回 {restored} 张，新收录 {added} 张",
       restoreNothing: "示例图都在，不需要补",
       back: "返回",
+      rename: "改名",
       refresh: "重新读取",
       zoomIn: "放大",
       zoomOut: "缩小",
@@ -146,6 +147,7 @@ window.__ModuleLoader__.load({
       restoreDone: "Restored {restored} and added {added} sample diagrams",
       restoreNothing: "All sample diagrams are present",
       back: "Back",
+      rename: "Rename",
       refresh: "Re-read file",
       zoomIn: "Zoom in",
       zoomOut: "Zoom out",
@@ -301,6 +303,8 @@ window.__ModuleLoader__.load({
 .dsd-view{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
 .dsd-viewbar{display:flex;align-items:center;gap:10px;padding:10px 16px 10px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto;flex-wrap:wrap}
 .dsd-viewtitle{flex:1 1 auto;min-width:160px}
+.dsd-viewname-row{display:flex;align-items:center;gap:2px;min-width:0}
+.dsd-nameinput{width:min(100%,360px);max-width:360px;font-size:16px;font-weight:600;padding:2px 8px;height:28px}
 .dsd-viewname{font-size:16px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsd-viewmeta{font-size:12px;color:var(--dsw-alias-label-tertiary);line-height:1.4;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsd-viewactions{display:flex;align-items:center;gap:4px;flex:0 0 auto}
@@ -394,6 +398,10 @@ window.__ModuleLoader__.load({
       "M14.5 15.5h5a1.5 1.5 0 0 1 1.5 1.5v1.5a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5V17a1.5 1.5 0 0 1 1.5-1.5z",
       "M12 10.5V13",
       "M6.5 15.5V14a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1.5",
+    ]);
+    var EditIcon = icon([
+      "M4 20h4.5L19.5 9a2.1 2.1 0 0 0-3-3L5.5 17 4 20z",
+      "M13.5 6.5l3 3",
     ]);
     var CardsIcon = icon(["M4 4h6v6H4z", "M14 4h6v6h-6z", "M4 14h6v6H4z", "M14 14h6v6h-6z"]);
     var ListIcon = icon(["M9 6h11", "M9 12h11", "M9 18h11", "M4 6h.01", "M4 12h.01", "M4 18h.01"]);
@@ -1430,6 +1438,24 @@ window.__ModuleLoader__.load({
             patch({ busy: "", notice: { tone: "error", text: t("actionFailed", { error: messageOf(error) }) } });
           });
       };
+      // 内联改名（与数据看板详情页一致）：回车 / 失焦保存，Esc 取消
+      var renameBusy = React.useRef(false);
+      var cancelRename = function () { renameBusy.current = false; patch({ renaming: null }); };
+      var commitRename = function () {
+        if (!ui.renaming) return;
+        var name = String(ui.renaming.value || "").replace(/\s+/g, " ").trim();
+        // 空名或没改：直接收起
+        if (!name || name === drawing.name) { cancelRename(); return; }
+        // 回车会触发保存，随后输入框被禁用又会触发失焦：用 ref 挡住第二次
+        if (renameBusy.current) return;
+        renameBusy.current = true;
+        patch({ renaming: { value: ui.renaming.value, saving: true } });
+        api({ action: "drawing-save", id: drawing.id, name: name })
+          .then(function () { return props.onRefresh(); })
+          .then(function () { cancelRename(); })
+          .catch(function (error) { cancelRename(); patch({ notice: { tone: "error", text: t("actionFailed", { error: messageOf(error) }) } }); });
+      };
+
       var savedNotice = function (result) {
         return result && result.status === "saved" && result.path ? { tone: "ok", text: t("saved", { path: result.path }) } : null;
       };
@@ -1467,7 +1493,32 @@ window.__ModuleLoader__.load({
           h(
             "div",
             { className: "dsd-viewtitle" },
-            h("div", { className: "dsd-viewname", title: drawing.name }, drawing.name),
+            ui.renaming
+              ? h("input", {
+                  className: "dsd-input dsd-nameinput",
+                  "aria-label": t("rename"),
+                  value: ui.renaming.value,
+                  disabled: ui.renaming.saving,
+                  ref: function (node) {
+                    // 挂载时全选名称，直接输入就是改名
+                    if (node && !node.dataset.focused) {
+                      node.dataset.focused = "1";
+                      try { node.focus(); node.select(); } catch (error) { /* 没有焦点 API 的环境忽略 */ }
+                    }
+                  },
+                  onChange: function (event) { patch({ renaming: { value: event.target.value, saving: false } }); },
+                  onBlur: commitRename,
+                  onKeyDown: function (event) {
+                    if (event.key === "Enter") { event.preventDefault(); commitRename(); }
+                    else if (event.key === "Escape") { event.preventDefault(); cancelRename(); }
+                  },
+                })
+              : h(
+                  "div",
+                  { className: "dsd-viewname-row" },
+                  h("div", { className: "dsd-viewname", title: drawing.name }, drawing.name),
+                  h(IconButton, { label: t("rename"), small: true, onClick: function () { patch({ renaming: { value: drawing.name, saving: false } }); } }, h(EditIcon, { size: 14 }))
+                ),
             h("div", { className: "dsd-viewmeta", title: metaParts }, metaParts, mmHint ? h("span", { className: "dsd-mm-hint" }, "  ·  ", mmHint) : null)
           ),
           h(

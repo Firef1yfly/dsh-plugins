@@ -409,7 +409,7 @@ test('充值 / 会员 / 订单:下单、轮询状态、取消;未登录、无效
     'POST /api/membership': (call) => {
       const tier = call.body?.tier
       if (tier === 'DIAMOND') return jsonResponse(400, { error: '有效期内不支持降级,请等待当前会员到期后再购买', code: 'DOWNGRADE_NOT_ALLOWED' })
-      return jsonResponse(200, { success: true, data: { orderNo: 'MBR17000000000001234', amount: tier === 'PLATINUM' ? 80 : 79, tier, payMode: 'qrcode', payUrl: `/api/payments/pay?orderNo=MBR17000000000001234`, payQrcodeUrl: 'https://id.skillpie.cn/api/v1/payments/orders/MBR17000000000001234/qrcode.png', expiresAt: '2026-12-15T12:00:00.000Z' } })
+      return jsonResponse(200, { success: true, data: { orderNo: 'MBR17000000000001234', amount: tier === 'PLATINUM' ? 50 : 49, tier, payMode: 'qrcode', payUrl: `/api/payments/pay?orderNo=MBR17000000000001234`, payQrcodeUrl: 'https://id.skillpie.cn/api/v1/payments/orders/MBR17000000000001234/qrcode.png', expiresAt: '2026-12-15T12:00:00.000Z' } })
     },
     'GET /api/membership': jsonResponse(200, { success: true, data: { level: 'GOLD', label: '黄金会员', active: true, expiresAt: '2027-01-01T00:00:00.000Z', poolPoints: 0, maxPrice: 100, downloadQuota: 20, downloadUsedToday: 3, tiers: [] } }),
     'GET /api/orders/RC1234567890123/status': jsonResponse(200, { orderNo: 'RC1234567890123', status: 'PENDING' }),
@@ -455,11 +455,11 @@ test('充值 / 会员 / 订单:下单、轮询状态、取消;未登录、无效
   const gold = await market.createMembershipOrder('gold')
   assert.equal(gold.tier, 'GOLD')
   assert.equal(gold.tierLabel, '黄金会员')
-  assert.equal(gold.amount, 79)
+  assert.equal(gold.amount, 49)
   assert.equal(gold.originalPrice, 99)
   assert.equal(calls.find((call) => call.path === '/api/membership' && call.method === 'POST').body.tier, 'GOLD', '档位名规整成大写')
   const upgrade = await market.createMembershipOrder('PLATINUM')
-  assert.equal(upgrade.amount, 80, '升级金额以站点返回为准')
+  assert.equal(upgrade.amount, 50, '升级金额以站点返回为准')
 
   // 站点规则错误:降级 → DOWNGRADE_NOT_ALLOWED(面板据此禁用低档按钮)
   await assert.rejects(market.createMembershipOrder('DIAMOND'), (error) => error.code === 'DOWNGRADE_NOT_ALLOWED')

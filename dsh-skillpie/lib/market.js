@@ -99,9 +99,9 @@ export const RECHARGE_PACKAGES = Object.freeze([
  * maxPrice / cloneQuota / downloadQuota 为 null 表示不限。label 用于面板展示。
  */
 export const MEMBERSHIP_TIERS = Object.freeze({
-  GOLD: Object.freeze({ label: '黄金会员', price: 79, originalPrice: 99, maxPrice: 100, cloneQuota: 20, downloadQuota: 20, agentGrant: false }),
-  PLATINUM: Object.freeze({ label: '白金会员', price: 159, originalPrice: 199, maxPrice: 300, cloneQuota: 99, downloadQuota: 99, agentGrant: true }),
-  DIAMOND: Object.freeze({ label: '钻石会员', price: 299, originalPrice: 399, maxPrice: null, cloneQuota: null, downloadQuota: null, agentGrant: true }),
+  GOLD: Object.freeze({ label: '黄金会员', price: 49, originalPrice: 99, maxPrice: 100, cloneQuota: 20, downloadQuota: 20, agentGrant: false }),
+  PLATINUM: Object.freeze({ label: '白金会员', price: 99, originalPrice: 199, maxPrice: 300, cloneQuota: 99, downloadQuota: 99, agentGrant: true }),
+  DIAMOND: Object.freeze({ label: '钻石会员', price: 199, originalPrice: 399, maxPrice: null, cloneQuota: null, downloadQuota: null, agentGrant: true }),
 })
 
 /**

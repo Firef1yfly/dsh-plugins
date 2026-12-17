@@ -394,6 +394,60 @@ test('client bundle：模块注册、槽位注册、样式注入、文案对齐'
   assert.equal(used.has('sidebarLabel'), true)
 })
 
+test('看图页：标题旁的铅笔进入内联改名，回车保存，Esc 取消', async (t) => {
+  let drawing = { ...DRAWING, id: 'd9', name: '订单履约流程' }
+  const harness = setup(t, {
+    respond: (body) => {
+      if (body.action === 'overview') return { ...OVERVIEW, drawings: [drawing] }
+      if (body.action === 'drawing-open') return { ...OPENED, drawing }
+      if (body.action === 'drawing-save') { drawing = { ...drawing, name: body.name }; return { ok: true } }
+      return { ok: true }
+    },
+  })
+  const { renderer } = harness
+  const view = viewer(renderer, Page(harness))
+  let tree = await view()
+  byClass(tree, 'dsd-card')[0].props.onClick()
+  tree = await view()
+  assert.equal(text(byClass(tree, 'dsd-viewname')[0]), '订单履约流程')
+
+  // Esc：收起，不发请求
+  iconButton(tree, 'rename').props.onClick()
+  tree = await view()
+  const input = () => flatten(tree).find((node) => node.type === 'input')
+  assert.equal(input().props.value, '订单履约流程', '输入框里是当前名称')
+  input().props.onKeyDown({ key: 'Escape', preventDefault() {} })
+  tree = await view()
+  assert.equal(input(), undefined, 'Esc 收起')
+  assert.equal(actionsOf(harness, 'drawing-save').length, 0, '没有保存')
+
+  // 改名后回车：保存并刷新列表；失焦不会重复提交
+  iconButton(tree, 'rename').props.onClick()
+  tree = await view()
+  set(input(), '  履约 主流程 ')
+  tree = await view()
+  input().props.onKeyDown({ key: 'Enter', preventDefault() {} })
+  tree = await view()
+  assert.deepEqual(actionsOf(harness, 'drawing-save').map((body) => [body.id, body.name]), [['d9', '履约 主流程']])
+  input() && input().props.onBlur()
+  assert.equal(actionsOf(harness, 'drawing-save').length, 1, '失焦不重复保存')
+  tree = await view()
+  assert.equal(input(), undefined, '保存完收起')
+  assert.equal(text(byClass(tree, 'dsd-viewname')[0]), '履约 主流程', '标题跟着更新')
+
+  // 没改：直接收起
+  iconButton(tree, 'rename').props.onClick()
+  tree = await view()
+  input().props.onBlur()
+  tree = await view()
+  assert.equal(input(), undefined)
+  assert.equal(actionsOf(harness, 'drawing-save').length, 1, '名称没变不保存')
+})
+
+function Page(harness) {
+  return harness.registration('main').component
+}
+
 test('入口页：加载 → 空态（有「补齐示例图」）→ 点卡片进看图页（SVG 当图片显示）→ 返回', async (t) => {
   let overview = { ...OVERVIEW, drawings: [] }
   const restored = { ...DRAWING, id: 'sample-1', name: '订单售后时序：退货退款流程', kind: '时序图' }

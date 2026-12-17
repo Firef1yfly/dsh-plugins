@@ -1,6 +1,6 @@
 {
   "name": "dsh-skillpie",
-  "version": "2.1.0",
+  "version": "2.1.3",
   "description": "SkillPie skill library for DeepSeek Harness: a Skills tab beside Discover on the Plugins page - search and install agent skills, pairing sign-in, unlock paid skills with points, WeChat Pay top-up and membership, publish your own skills.",
   "type": "module",
   "license": "MIT",
@@ -46,6 +46,7 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-input-trigger",
         "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }

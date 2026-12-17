@@ -196,7 +196,8 @@ export default {
       )
       // 公网分享页：凭 token 只读一张图，响应不带绘图记录 / 文件路径 / 原始报错，可以直接对外。
       child.effect(
-        () => child.webServer.register({ kind: 'prefix', path: SHARE_ROUTE_PREFIX, handler: createShareHandler({ service }) }),
+        // 0.3.x 宿主的路由默认 required（要会话 cookie），而分享页经 relay 受限通道无 cookie 回放：必须显式匿名。
+        () => child.webServer.register({ kind: 'prefix', path: SHARE_ROUTE_PREFIX, auth: 'anonymous', handler: createShareHandler({ service }) }),
         'dsh-vibedraw: share pages',
       )
     })

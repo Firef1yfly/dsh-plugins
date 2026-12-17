@@ -30,6 +30,7 @@
 import os from 'node:os'
 import { HOST_UPGRADE_PATH, OWNER_API_PATH, PROTOCOL_VERSION, generateCode, generateId, isValidCode } from './protocol.js'
 import { GuiBridge } from './bridge.js'
+import { createPeerAdmission } from './peer-admission.js'
 import { RelayLink } from './remote.js'
 import { RelayCore, serveServiceWorker } from './relay-core.js'
 import { registerFileRoute, fileRouteKey } from './file-route.js'
@@ -159,6 +160,8 @@ export default {
       code: isValidCode(cfg.code) ? cfg.code : generateCode(),
       hostId: typeof cfg.hostId === 'string' && cfg.hostId ? cfg.hostId : generateId(),
       token: typeof cfg.token === 'string' ? cfg.token : '',
+      /** 下次向中转注册时申请换发 token（属主重新生成远程码后置位，换发成功即清；旧中转忽略） */
+      renewToken: false,
       name: cfg.name ?? os.hostname(),
       dsh: `node ${process.version}`,
     }
@@ -169,6 +172,8 @@ export default {
     const state = {
       peer: undefined,
       link: undefined,
+      /** 插件已卸载：之后任何路径（残留的订阅回调、迟到的属主动作）都不得再建链路 */
+      disposed: false,
       directCore: undefined,
       relayCore: undefined,
       /** GUI 面是否对公网开放（`/<code>/` 全量透传）；与挂载通道无关 */
@@ -179,9 +184,17 @@ export default {
       directChannel: undefined,
     }
     const disposers = []
+    /** 建过的每一条链路（含已被替换掉的）：卸载时逐条停掉，一条不漏。 */
+    const links = new Set()
     ctx.effect(() => () => {
+      state.disposed = true
+      if (mountsPersistTimer) { clearTimeout(mountsPersistTimer); mountsPersistTimer = undefined }
       void devices.flush()
-      state.link?.stop()
+      // 停掉每一条链路，而不只是 state.link 当前指的那条：漏掉的那条无人持有、卸载时
+      // 停不掉，却一直拿同一身份向中转注册，和下次加载的实例互踢（公网时好时坏的根因）。
+      state.link = undefined
+      for (const link of links) { try { link.stop() } catch { /* best-effort teardown */ } }
+      links.clear()
       state.peer?.detach?.()
       state.scope?.close()
       for (const dispose of disposers.splice(0)) {
@@ -213,6 +226,8 @@ export default {
     }
     let mountsPersistTimer
     let mountsPersistedSignature = ''
+    /** reconcileLink 正在执行：期间 registry.onChange 的重入直接忽略（见 reconcileLink）。 */
+    let syncingLink = false
     registry.onChange(() => {
       // 挂载表或链路状态变化：同步给本机受限桥接；表真变了才落库（合并连续变更）。
       state.scope?.setMounts(registry.persisted())
@@ -239,7 +254,7 @@ export default {
     }
 
     function makeLink() {
-      return new RelayLink({
+      const link = new RelayLink({
         relayUrl,
         identity,
         peer: state.peer,
@@ -248,15 +263,21 @@ export default {
         mounts: () => registry.persisted(),
         onToken: (token) => {
           identity.token = token
+          identity.renewToken = false
           const creds = typeof ctx.get === 'function' ? ctx.get('credentials') : undefined
           // token 与远程码、hostId 是一组，一起落库：只分享看板、从没开过 GUI 的宿主也靠这一步
           // 固定远程码——否则重启会换码，/<远程码>/<看板名>/ 的链接全部失效。
-          if (creds) saveIdentity(creds, { token, code: identity.code, hostId: identity.hostId }).catch(() => {})
+          if (creds) saveIdentity(creds, { token, code: identity.code, hostId: identity.hostId, renewToken: false }).catch(() => {})
         },
         onFeatures: () => registry.transportChanged('relay'),
         onMounts: (results) => registry.noteAck('relay', results),
         onConnect: () => registry.transportChanged('relay'),
       })
+      links.add(link)
+      // stop() 之后就不是「在跑的链路」了：从表里摘掉，卸载时不必再停一次。
+      const stop = link.stop.bind(link)
+      link.stop = () => { links.delete(link); stop() }
+      return link
     }
 
     /** GUI 开关只体现在 hello 里：按当前开关重挂链路的 GUI 桥接。 */
@@ -270,7 +291,21 @@ export default {
      * （hello 才会带上新的 gui 标志）；boot 第 3 步之前（peer 未就绪）不动。
      */
     function reconcileLink({ restart = false } = {}) {
-      if (!state.peer) return
+      if (!state.peer || state.disposed) return
+      // attach/detachTransport 会同步触发 registry.onChange → 本函数重入。重启链路时
+      // state.link 已清空，重入的那层会自己再建一条；回到最外层又建一条并覆盖引用——
+      // 先建的那条从此无人持有、卸载时停不掉，却一直拿同一身份向中转注册，把新链路
+      // 顶下线（公网时好时坏的根因）。只让最外层动链路。
+      if (syncingLink) return
+      syncingLink = true
+      try {
+        reconcileLinkInner({ restart })
+      } finally {
+        syncingLink = false
+      }
+    }
+
+    function reconcileLinkInner({ restart = false } = {}) {
       const needLink = state.guiEnabled || registry.hasMounts()
       if (needLink && state.link && !restart) {
         state.link.gui = state.guiEnabled
@@ -379,6 +414,8 @@ export default {
         if (!cfg.code && isValidCode(stored.code)) identity.code = stored.code
         if (!cfg.hostId && typeof stored.hostId === 'string' && stored.hostId) identity.hostId = stored.hostId
         if (!cfg.token && typeof stored.token === 'string') identity.token = stored.token
+        // 上次换码时申请的换发还没成功（例如中转当时离线）：带着旧 token 接着申请。
+        identity.renewToken = stored.renewToken === true && identity.token !== ''
         storedEnabled = stored.enabled === true
       }
       if (confirmedAbsent && (!cfg.code || !cfg.hostId)) {
@@ -411,10 +448,19 @@ export default {
       // 3. Visitor-facing peers: the GUI bridge (transparent splice, only
       //    while GUI sharing is on) and the scoped bridge (public mounts,
       //    never any session identity). LinkPeer routes frames between them.
+      const connectionOf = () => (typeof ctx.get === 'function' ? ctx.get('connection') : undefined)
+      // 0.3.x 宿主没有 authenticatedUrl：访客准入改走「owner Peer + AuthenticationProvider」
+      // （lib/peer-admission.js）。启动时预登记一次；旧宿主照旧走 cookie，不受影响。
+      // connection.authentication 是子服务，未注入的上下文读属性会被 cordis 拦：按服务名取。
+      const authenticationOf = () => (typeof ctx.get === 'function' ? ctx.get('connection.authentication') : undefined)
+      const peerAdmission = createPeerAdmission({ services: { connection: connectionOf, authentication: authenticationOf }, log: logLine })
+      peerAdmission.prime()
+      disposers.push(() => peerAdmission.dispose())
       const guiBridge = new GuiBridge({
         services: {
           webServer: () => services.webServer,
-          connection: () => (typeof ctx.get === 'function' ? ctx.get('connection') : undefined),
+          connection: connectionOf,
+          peerAdmission: (force) => peerAdmission.headers(force),
         },
         log: logLine,
       })
@@ -542,6 +588,8 @@ export default {
         disposers.push(webServer.register({
           kind: 'exact',
           path: '/dsh-remote-relay-sw.js',
+          // 访客在源站层级取这个脚本，手里没有会话 cookie；0.3.x 宿主路由默认 required 会回 401。
+          auth: 'anonymous',
           handler: (req, res) => { try { serveServiceWorker(req, res) } catch { try { res.destroy() } catch { /* gone */ } } },
         }))
         logLine('sw', '访客恢复 Worker 已挂载（/dsh-remote-relay-sw.js）')
@@ -556,6 +604,8 @@ export default {
         })
         state.relayCore = relayCore
         disposers.push(webServer.registerUpgrade({
+          // 连进来的是另一台 DSH 宿主（没有浏览器会话），身份靠 hello 里的 token 校验。
+          auth: 'anonymous',
           path: HOST_UPGRADE_PATH,
           handler: (req, socket, head) => relayCore.acceptHostUpgrade(req, socket, head),
         }))
@@ -603,10 +653,16 @@ export default {
         case 'regenerate': {
           const code = generateCode()
           identity.code = code
-          identity.token = ''
+          // 换码不换 token：中转按 hostId 校验 token，已知身份带空 token 注册会被拒
+          // （「hostId already registered; token required」，要等中转 10 分钟宽限期忘掉这个
+          // hostId 才被当新身份接受）。带旧 token 立刻就能把码改绑过来；顺带申请换发 token
+          // （renewToken）——旧连接、被复制出去的身份副本从此注册不进来，再也顶不掉正主。
+          // 旧中转不认这个字段：照旧只改绑码，标记留着下次遇到新中转再换发。
+          identity.renewToken = identity.token !== ''
           const creds = typeof ctx.get === 'function' ? ctx.get('credentials') : undefined
-          if (creds) await saveIdentity(creds, { code, hostId: identity.hostId, token: '' }).catch(() => {})
+          if (creds) saveIdentity(creds, { code, renewToken: identity.renewToken }).catch(() => {})
           logLine('owner', `属主重新生成远程码 → ${code}`)
+          reconcileLink({ restart: true })
           return { ok: true, code }
         }
         case 'set-enabled': {

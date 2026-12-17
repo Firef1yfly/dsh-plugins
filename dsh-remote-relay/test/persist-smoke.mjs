@@ -26,23 +26,46 @@ const fail = (message) => {
   process.exit(1)
 }
 
-/* ── stub relay: 只收 hello 的中转面（记录每次注册的码） ───────────────── */
-const registrations = [] // 每次 hello 的 { code, hostId, token }
+/* ── stub relay: 按 relay-core.js registerHost 的规则收 hello ───────────────
+ * token 校验（已知身份带空 token / token 不符都拒）、renewToken 换发、
+ * 同 hostId 再注册顶掉旧连接——和真中转一致，孤儿链路才会在这里现形。 */
+const registrations = [] // 每次 hello 的 { code, hostId, token, renewToken, rejected? }
+const live = new Map() // hostId → 当前活连接
+const tokens = new Map() // hostId → 这个身份当前的 token（真中转存的是哈希）
 const relayHttp = http.createServer(() => {})
 const relayWss = new WebSocketServer({ noServer: true })
 relayHttp.on('upgrade', (req, socket, head) => {
   if (req.url?.split('?')[0] !== HOST_UPGRADE_PATH) { socket.destroy(); return }
   relayWss.handleUpgrade(req, socket, head, (raw) => {
+    raw.on('error', () => {})
     raw.on('message', (data) => {
       let frame
       try { frame = JSON.parse(String(data)) } catch { return }
       if (frame?.t !== 'hello') return
-      registrations.push({ code: frame.code, hostId: frame.hostId, token: frame.token })
-      raw.send(JSON.stringify({ t: 'hello', ok: true, token: 'minted-' + registrations.length }))
+      const hostId = String(frame.hostId ?? '')
+      const token = typeof frame.token === 'string' ? frame.token : ''
+      const known = tokens.get(hostId)
+      const reject = (error) => {
+        registrations.push({ code: frame.code, hostId, token, rejected: error })
+        raw.send(JSON.stringify({ t: 'hello', ok: false, error }))
+        setTimeout(() => raw.close(), 150)
+      }
+      if (token === '' && known !== undefined) return reject('hostId already registered; token required')
+      if (token !== '' && known !== undefined && known !== token) return reject('hostId already registered with a different token')
+      registrations.push({ code: frame.code, hostId, token, renewToken: frame.renewToken === true })
+      const next = token === '' || frame.renewToken === true ? 'minted-' + registrations.length : token
+      tokens.set(hostId, next)
+      const previous = live.get(hostId)
+      live.set(hostId, raw)
+      raw.on('close', () => { if (live.get(hostId) === raw) live.delete(hostId) })
+      if (previous && previous !== raw) previous.close()
+      raw.send(JSON.stringify({ t: 'hello', ok: true, token: next, features: ['mounts'] }))
     })
-    raw.on('error', () => {})
   })
 })
+const liveCount = () => live.size
+/** 等 ms 毫秒，返回这段时间里新增的注册次数。 */
+const settle = async (ms) => { const n = registrations.length; await delay(ms); return registrations.length - n }
 await new Promise((resolve) => { relayHttp.listen(0, '127.0.0.1', resolve) })
 const relayPort = relayHttp.address().port
 const relayUrl = `http://127.0.0.1:${relayPort}` // RelayLink 会把 http: 翻成 ws:
@@ -225,7 +248,10 @@ const code2 = regen.code
 if (code2 === code1) fail('regenerate 应生成不同的码（概率事件请重跑）')
 if (identityPayload(store)?.code !== code2) fail('regenerate 未把新码落库')
 if (identityPayload(store)?.enabled !== false) fail('regenerate 不应改动开关状态')
-log('test', `5. regenerate：${code1} → ${code2}，token 清空且 enabled 不变`)
+// 换码不换 token：中转按 hostId 校验 token，清空 token 的已知身份会被拒（要等 10 分钟宽限期）。
+if (identityPayload(store)?.token !== 'minted-1') fail(`regenerate 应保留 token，got ${JSON.stringify(identityPayload(store))}`)
+if (identityPayload(store)?.renewToken !== true) fail('regenerate 应记下「下次注册申请换发 token」')
+log('test', `5. regenerate：${code1} → ${code2}，token 保留并申请换发，enabled 不变`)
 
 /* ══ 6. 读取持续失败：临时身份，绝不覆盖存储，不自动开启 ═══════════════ */
 store.failReadsFor(10_000) // 覆盖 boot 的 5s 轮询窗
@@ -254,7 +280,59 @@ status = await run6.status()
 if (status.enabled !== true) fail('瞬时故障恢复后应自动恢复开启')
 if (status.code !== code2) fail(`瞬时故障恢复后远程码变了：${code2} → ${status.code}`)
 if (identityPayload(store)?.code !== code2) fail('瞬时故障恢复不得覆盖存储记录')
-await run6.close()
+
+/* ══ 5b. 换码后的第一次注册：带旧 token + renewToken，换发的新 token 落库 ══ */
+let run7
+{
+  const renewed = registrations.find((item) => item.code === code2 && item.renewToken === true)
+  if (!renewed) fail(`换码后重新开启时应带旧 token ${'minted-1'} 与 renewToken 注册，got ${JSON.stringify(registrations.slice(-4))}`)
+  if (renewed.token !== 'minted-1') fail(`换码后注册应带旧 token，got ${renewed.token}`)
+  const newToken = identityPayload(store)?.token
+  if (!newToken || newToken === 'minted-1') fail(`换发的新 token 应落库，got ${newToken}`)
+  if (identityPayload(store)?.renewToken !== false) fail('换发成功后应清掉 renewToken 标记')
+  // 换发成功后再重启：带新 token 注册，不再申请换发
+  await run6.close()
+  await delay(100)
+  run7 = await run({ credentials: store, config: { relayUrl } })
+  const afterRestart = await Promise.race([
+    (async () => {
+      for (;;) {
+        const hit = registrations.find((item) => item.token === newToken && !item.rejected)
+        if (hit) return hit
+        await delay(50)
+      }
+    })(),
+    delay(5000).then(() => null),
+  ])
+  if (!afterRestart) fail('换发后重启，5s 内未带新 token 重新注册')
+  if (afterRestart.renewToken === true) fail('换发成功后的注册不应再申请换发')
+  if (afterRestart.code !== code2) fail(`重启后注册的码应为 ${code2}，got ${afterRestart.code}`)
+  log('test', `5b. 换码后首次注册带 renewToken，新 token 已落库并清掉标记`)
+}
+
+/* ══ 8. 孤儿链路回归：有挂载时开关 GUI 始终只有一条链路；卸载后一条不剩 ══ */
+const mounted = await run7.call('mount-create', { prefix: '/dsh-persist-smoke/public' })
+if (mounted.ok !== true) fail(`mount-create 失败: ${JSON.stringify(mounted)}`)
+await delay(600)
+const beforeToggle = registrations.length
+await run7.call('set-enabled', { value: false }) // 有挂载：链路不断，只带新开关重连
+await run7.call('set-enabled', { value: true })
+await Promise.race([
+  (async () => { while (registrations.length < beforeToggle + 2) await delay(50) })(),
+  delay(5000),
+])
+if (liveCount() !== 1) fail(`开关 GUI 后应只有一条活链路，got ${liveCount()}`)
+// 重启链路时 registry.onChange 会重入 reconcileLink：没有防重入时会多建一条无人持有的
+// 孤儿链路，它拿同一身份反复注册、把正主顶下线（公网时好时坏的根因）。
+const extra = await settle(2500)
+if (extra !== 0) fail(`链路稳定后 2.5s 内仍有 ${extra} 次重新注册（孤儿链路在互踢）`)
+log('test', '8. 有挂载时开关 GUI：始终只有 1 条链路，稳定后不再重新注册')
+await run7.close()
+await delay(500)
+if (liveCount() !== 0) fail(`卸载后仍有 ${liveCount()} 条活链路（孤儿链路没停）`)
+const afterDispose = await settle(2500)
+if (afterDispose !== 0) fail(`卸载后仍有 ${afterDispose} 次注册（孤儿链路在重连）`)
+log('test', '8. 卸载：所有链路停掉，之后不再注册')
 
 relayHttp.close()
 relayWss.close()

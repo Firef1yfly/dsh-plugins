@@ -984,6 +984,62 @@ test('看板页：页面喊了 ready 却不回执数据，同样重建 iframe；
   assert.equal(noticeText(), 'RELOADED <pageUnresponsive.ready|1>')
 })
 
+test('看板页：数据送到后请页面体检；量出来不对先重试一次，仍不对把事实写在提示条里；正常时什么都不显示', async (t) => {
+  const timers = fakeTimers()
+  const harness = setup(t, {
+    timers,
+    respond: (body) => (body.action === 'overview' ? OVERVIEW : body.action === 'vibeboard-open' ? OPENED : { ok: true }),
+  })
+  const Page = harness.registration('main').component
+  const render = () => mount(harness.renderer, Page)
+  const settle = async () => { render(); await flush(); render(); await flush() }
+  const frame = () => flatten(render()).find((node) => node.type === 'iframe')
+  const notices = () => byClass(render(), 'dsc-banner-warn')
+  const healthAsks = () => frame().contentWindow.posted.filter((message) => message.type === 'dsh-vibeboard:health').length
+  const say = () => harness.emit('message', { source: frame().contentWindow, data: { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ready', ack: true } })
+  const ack = () => harness.emit('message', { source: frame().contentWindow, data: { source: 'dsh-vibeboard', type: 'dsh-vibeboard:ack', queryId: null } })
+  const report = (extra) => harness.emit('message', { source: frame().contentWindow, data: { source: 'dsh-vibeboard', type: 'dsh-vibeboard:health', visibility: 'visible', viewport: { width: 800, height: 500 }, text: 120, nodes: 40, charts: 3, smallCharts: 0, frames: 30, ...extra } })
+  render()
+  await settle()
+  byClass(render(), 'dsc-card')[0].props.onClick()
+  await settle()
+  say()
+  assert.equal(healthAsks(), 0, '只 ready、没回执：先不体检')
+  ack()
+  timers.tick(1_199)
+  assert.equal(healthAsks(), 0, '等页面把数据画完再问')
+  timers.tick(150)
+  assert.equal(healthAsks(), 0, '先把 iframe 挪一下再挪回来，等它落定')
+  timers.tick(1)
+  assert.equal(healthAsks(), 1, '数据送到约 1.2 秒后请页面体检')
+  assert.equal(notices().length, 0, '页面还没回话：不报')
+
+  // 页面是活的、有内容：不显示任何提示
+  report()
+  timers.tick(5_000)
+  assert.equal(notices().length, 0)
+  assert.equal(healthAsks(), 1, '正常就不再问')
+
+  // 不对（比如脚本没渲染出内容）：先重问一次，仍不对才写提示
+  report({ text: 0, nodes: 0 })
+  assert.equal(notices().length, 0, '第一次量出来不对先不报')
+  timers.tick(1_200)
+  assert.equal(healthAsks(), 2, '再问一次')
+  report({ text: 0, nodes: 0 })
+  assert.equal(notices().length, 1, '仍不对：写提示')
+  assert.ok(text(notices()[0]).startsWith('pageUnhealthy'), '提示里带体检结果')
+  assert.equal(frame().props.key, 'frame-0', '体检不重建 iframe')
+
+  // 旧运行时不认体检请求：不回话就没有任何提示
+  byClass(render(), 'dsc-btn').find((node) => text(node) === 'reloadPage').props.onClick()
+  render()
+  say()
+  ack()
+  timers.tick(20_000)
+  timers.tick(5_000)
+  assert.equal(notices().length, 0, '旧运行时不回话：没有提示')
+})
+
 test('详情页「数据时间」读的是服务端 ranAt（取数那一刻），不是面板打开的时刻', async (t) => {
   const ranAt = '2026-12-03T12:00:00.000Z'
   const harness = setup(t, {
