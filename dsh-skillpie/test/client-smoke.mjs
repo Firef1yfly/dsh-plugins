@@ -564,6 +564,11 @@ assert.equal(grillInstall.update, false)
 assert.ok(stripText(tree).includes('已安装「Grill」到 /Users/me/.agents/skills/grill'), '成功提示带安装路径')
 assert.ok(!cards(tree).some((card) => card.props['data-skill-name'] === 'grill'), '装好的技能立刻从列表消失(已安装的不再显示)')
 assert.equal(callsOf('list').filter((call) => call.sort !== 'latest').length, listCallsBeforeInstall, '卡片靠渲染层过滤消失,列表不用整表重取')
+{
+  const OverlayHostForStar = registered.find((row) => row.id === 'dsh-skillpie-overlay').Component
+  const firstOverlay = await frame(OverlayHostForStar)
+  assert.equal(findAll(firstOverlay, (n) => hasClass(n, 'dsh-skillpie-star-dialog')).length, 0, '安装第一个技能不自动弹 Star 引导')
+}
 
 /* ── 4. 付费技能:未登录 → 配对登录 → 登录后先试装 → 弹解锁确认 → 确认 → 扣积分并安装 ────── */
 scenario.membership = { level: 'NONE', active: false, maxPrice: null, downloadQuota: 5, downloadUsedToday: 0, tiers: [
@@ -617,6 +622,16 @@ assert.ok(stripText(tree).includes('已解锁并安装「Diagram」到 /Users/me
 assert.ok(!diagramCard(), '解锁并安装后卡片从列表消失(已安装的不再显示;购买记录在账户里)')
 assert.deepEqual(scenario.installed, ['grill', 'diagram'])
 assert.ok(buttonNamed(tree, '201'), '账户区的积分余额刷新为购后的 201')
+{
+  const OverlayHostForStar = registered.find((row) => row.id === 'dsh-skillpie-overlay').Component
+  let secondOverlay = await frame(OverlayHostForStar)
+  const starDialog = findAll(secondOverlay, (n) => hasClass(n, 'dsh-skillpie-star-dialog'))[0]
+  assert.ok(starDialog, '安装第二个技能后自动弹 Star 引导')
+  assert.ok(textOf(starDialog).includes('给技能派点个 Star'), '自动弹出的引导标题')
+  findAll(starDialog, (n) => hasClass(n, 'dsh-skillpie-star-close'))[0].props.onClick()
+  secondOverlay = await frame(OverlayHostForStar)
+  assert.equal(findAll(secondOverlay, (n) => hasClass(n, 'dsh-skillpie-star-dialog')).length, 0, '关闭自动弹出的 Star 引导')
+}
 
 
 /* ── 5. 积分不足:禁用确认、引导充值 / 开通会员;取消不扣;站点扣款时才发现余额不够 ────── */
@@ -911,8 +926,11 @@ tree = await frame(Component)
   const titleOf = (n) => n.props.title
   assert.deepEqual(buttons(wallet).map(titleOf), ['高级会员', '积分充值'], '悬停提示照官网弹窗标题')
   const account = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-account'))[0]
-  assert.ok(hasClass(account.children[0], 'dsh-skillpie-signin-btn'), '签到按钮在账户区最左边')
-  assert.equal(account.children[1], wallet, '会员/积分入口紧跟签到按钮、在头像昵称之前')
+  assert.ok(hasClass(account.children[0], 'dsh-skillpie-star-btn'), 'GitHub Star 入口在签到按钮左边')
+  assert.equal(textOf(account.children[0]), 'Star', 'Star 入口显示 Star 文案')
+  assert.equal(account.children[0].props.title, '去 GitHub 点 Star', 'Star 入口悬停提示')
+  assert.ok(hasClass(account.children[1], 'dsh-skillpie-signin-btn'), '签到按钮紧跟 Star 入口')
+  assert.equal(account.children[2], wallet, '会员/积分入口紧跟签到按钮、在头像昵称之前')
   // 账户区在面板页头右端(AccountBar 包裹),不挤在工具条里
   const accountBar = findAll(tree, (n) => hasClass(n, 'dsh-skillpie-account-bar'))[0]
   assert.ok(accountBar, '有账户条容器')
@@ -921,6 +939,22 @@ tree = await frame(Component)
   assert.ok(findAll(toolbar, (n) => hasClass(n, 'dsh-skillpie-account') || hasClass(n, 'dsh-skillpie-wallet')).length === 0, '工具条里不再放账户区')
   assert.ok(buttons(account).some((n) => n.props.title === 'Jensen'), '右边是头像昵称')
   const openExternalBefore = callsOf('open-external').length
+  account.children[0].props.onClick()
+  tree = await frame(Component)
+  const OverlayHostForStar = registered.find((row) => row.id === 'dsh-skillpie-overlay').Component
+  let starOverlay = await frame(OverlayHostForStar)
+  const starDialog = findAll(starOverlay, (n) => hasClass(n, 'dsh-skillpie-star-dialog'))[0]
+  assert.ok(starDialog, '点 Star 入口先弹引导弹窗')
+  assert.ok(textOf(starDialog).includes('给技能派点个 Star'), '引导标题')
+  assert.ok(textOf(starDialog).includes('打开 GitHub 仓库页面') && textOf(starDialog).includes('点击右上角的 Star 按钮'), '引导里有两步说明')
+  const starGo = findAll(starDialog, (n) => n.type === 'a')[0]
+  assert.equal(starGo.props.href, 'https://github.com/skillpie/dsh-plugins', '引导里的按钮指向 GitHub 仓库')
+  assert.equal(starGo.props.target, '_blank', '由用户点击后在新标签打开')
+  assert.equal(callsOf('open-external').length, openExternalBefore, '点 Star 入口不直接跳转')
+  findAll(starDialog, (n) => hasClass(n, 'dsh-skillpie-star-close'))[0].props.onClick()
+  starOverlay = await frame(OverlayHostForStar)
+  assert.equal(findAll(starOverlay, (n) => hasClass(n, 'dsh-skillpie-star-dialog')).length, 0, '关闭 Star 引导弹窗')
+  tree = await frame(Component)
   buttons(wallet)[0].props.onClick()
   buttons(wallet)[1].props.onClick()
   const menuBefore = findAll(tree, (n) => n.props?.role === 'menu').length

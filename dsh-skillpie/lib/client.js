@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-skillpie'
     const ROUTE = '/dsh-skillpie/api'
     const PANEL_KEY = 'skillpie'
+    const GITHUB_URL = 'https://github.com/skillpie/dsh-plugins'
     const PANEL_ORDER = 21 // 侧栏 panellist 按 order 升序排(与 dsh-vibeboard 同档)
     const OVERLAY_SLOT = 'shell.overlay'
     const PAGE_SIZE = 24
@@ -40,6 +41,8 @@ window.__ModuleLoader__.load({
     }
     const NOTICE_TTL_MS = 6000
     const STORAGE_FLOW = 'dsh-skillpie.flow'
+    // Star 引导只自动弹一次(手动点入口仍可随时打开):已有技能的用户在下次新装时也能看到
+    const STORAGE_STAR_SEEN = 'dsh-skillpie.star-prompted'
     // 登录态/积分首屏缓存(sessionStorage):挂载即显,后台 api('me') 回来再校准
     const STORAGE_ME = 'dsh-skillpie.me'
     const ME_CACHE_TTL = 7 * 24 * 60 * 60 * 1000 // 超过 7 天的旧登录态不再顶上,避免长期离线后显错
@@ -103,6 +106,15 @@ window.__ModuleLoader__.load({
       pointsTitle: '积分充值',
       checkIn: '签到领积分',
       checkInDoneTitle: '已签到',
+      star: 'Star',
+      starCtaTitle: '去 GitHub 点 Star',
+      starTitle: '给技能派点个 Star',
+      starLead: '喜欢技能派？去 GitHub 给我们点个 Star，支持项目持续更新。',
+      starStep1: '打开 GitHub 仓库页面',
+      starStep2: '点击右上角的 Star 按钮',
+      starNote: 'Star 后可以随时取消，不会影响你的账号与数据。',
+      starGo: '去 GitHub 点 Star',
+      starLater: '稍后再说',
       checkInAlready: '今天已经签到过了',
       checkInSuccess: '签到成功!获得{points}积分',
       checkInFailed: '签到失败,请稍后重试',
@@ -352,6 +364,15 @@ window.__ModuleLoader__.load({
       pointsTitle: 'Top up points',
       checkIn: 'Earn points',
       checkInDoneTitle: 'Checked in',
+      star: 'Star',
+      starCtaTitle: 'Star on GitHub',
+      starTitle: 'Star SkillPie on GitHub',
+      starLead: 'Like SkillPie? Give us a Star on GitHub to support ongoing updates.',
+      starStep1: 'Open the GitHub repository page',
+      starStep2: 'Click the Star button in the top-right corner',
+      starNote: 'You can unstar at any time. It will not affect your account or data.',
+      starGo: 'Star on GitHub',
+      starLater: 'Maybe later',
       checkInAlready: 'Already checked in today',
       checkInSuccess: 'Checked in! Got {points} points',
       checkInFailed: 'Check-in failed. Please try again later',
@@ -642,10 +663,29 @@ window.__ModuleLoader__.load({
        菜单在对话页,插件 tab 的界面不在挂载状态,弹窗必须挂全局槽。
        目标技能放工厂闭包(overlayTarget),弹窗组件只订阅;同一时刻最多一个。 */
     let overlayTarget = null
+    let starGuideOpen = false
+    let starPromptSeenMemory = false
     const overlayListeners = new Set()
     const notifyOverlay = () => { for (const listener of [...overlayListeners]) { try { listener() } catch { /* 一个坏了不拖累别人 */ } } }
     const openSkillOverlay = (skill) => { overlayTarget = skill; notifyOverlay() }
     const closeSkillOverlay = () => { overlayTarget = null; notifyOverlay() }
+    // Star 引导也走全局浮层:主面板和斜杠快捷弹窗里的安装都能弹出来
+    const starPromptSeen = () => {
+      if (starPromptSeenMemory) return true
+      try { return localStorage.getItem(STORAGE_STAR_SEEN) === '1' } catch { return false }
+    }
+    const openStarGuide = () => {
+      starPromptSeenMemory = true
+      try { localStorage.setItem(STORAGE_STAR_SEEN, '1') } catch { /* 存不了就只记本次页面 */ }
+      starGuideOpen = true
+      notifyOverlay()
+    }
+    const closeStarGuide = () => { starGuideOpen = false; notifyOverlay() }
+    // 安装前已有至少 1 个技能(不是首次安装)且没自动弹过 → 弹一次 Star 引导
+    const maybeAutoOpenStarGuide = (result, installedCountBefore) => {
+      if (result?.status !== 'installed' || installedCountBefore < 1 || starPromptSeen()) return
+      openStarGuide()
+    }
 
     /** 调宿主 API:失败统一抛带 code 的 Error(NETWORK / UNAUTHORIZED / NEED_PURCHASE / DOWNLOAD_LIMITED …)。 */
     async function api(action, payload = {}, signal) {
@@ -760,6 +800,21 @@ window.__ModuleLoader__.load({
 @media (hover:hover){.dsh-skillpie-signin-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
 .dsh-skillpie-signin-btn:disabled{cursor:default;opacity:.7}
 .dsh-skillpie-signin-icon{flex:none}
+/* GitHub Star 入口:放在签到按钮左边,点击先在插件内展示引导,不直接跳转 */
+.dsh-skillpie-star-btn{display:inline-flex;align-items:center;gap:4px;flex:none;height:28px;padding:0 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);cursor:pointer;font:inherit;font-size:12px;line-height:1;transition:background .2s ease}
+@media (hover:hover){.dsh-skillpie-star-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dsh-skillpie-star-btn-icon{flex:none}
+.dsh-skillpie-star-close{position:absolute;top:16px;right:16px;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font:inherit;font-size:16px;line-height:1;cursor:pointer}
+.dsh-skillpie-star-close:hover{background:var(--dsw-alias-interactive-bg-active)}
+.dsh-skillpie-star-dialog{position:relative;width:min(440px,100%)}
+.dsh-skillpie-star-dialog .dsh-skillpie-dialog-head{padding-right:56px}
+.dsh-skillpie-star-lead{display:flex;align-items:flex-start;gap:12px;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-star-badge{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.dsh-skillpie-star-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.dsh-skillpie-star-step{display:flex;align-items:flex-start;gap:8px}
+.dsh-skillpie-star-num{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:none;border-radius:50%;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:1}
+.dsh-skillpie-star-note{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dsh-skillpie-star-go{text-decoration:none}
 /* 充值 / 会员弹窗:档位卡(三列网格,窄屏单列)+ 付款页(二维码居中,金额与状态在右侧) */
 .dsh-skillpie-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:640px){.dsh-skillpie-tiers{grid-template-columns:1fr}}
@@ -1051,6 +1106,10 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       h('line', { x1: 16, y1: 2, x2: 16, y2: 6 }),
       h('line', { x1: 8, y1: 2, x2: 8, y2: 6 }),
       h('line', { x1: 3, y1: 10, x2: 21, y2: 10 }))
+    const ICON_GITHUB = h('svg', { className: 'dsh-skillpie-star-btn-icon', width: 14, height: 14, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' },
+      h('path', { d: 'M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2.17c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z' }))
+    const ICON_GITHUB_STAR = h('svg', { className: 'dsh-skillpie-star-btn-icon', width: 13, height: 13, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' },
+      h('path', { d: 'M12 2.5l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.55l-5.91 3.11 1.13-6.57L2.45 9.44l6.6-.96L12 2.5z' }))
     const ICON_CROWN = h('svg', { className: 'dsh-skillpie-wallet-icon', width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' },
       h('path', { d: 'M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-1.6 10H4.6L3 8z', fill: 'currentColor' }),
       h('rect', { x: 4.6, y: 18.6, width: 14.8, height: 2.2, rx: 1.1, fill: 'currentColor' }))
@@ -2049,13 +2108,17 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
     /** 全局浮层宿主:订阅工厂闭包里的目标,有目标就渲染快捷弹窗(同一时刻最多一个)。 */
     function SkillpieOverlayHost() {
       const [target, setTarget] = useState(overlayTarget)
+      const [starOpen, setStarOpen] = useState(starGuideOpen)
       useEffect(() => {
-        const sync = () => setTarget(overlayTarget)
+        const sync = () => { setTarget(overlayTarget); setStarOpen(starGuideOpen) }
         overlayListeners.add(sync)
         return () => overlayListeners.delete(sync)
       }, [])
-      if (!target) return null
-      return h(QuickSkillDialog, { key: target.normalizedName, skill: target, onClose: closeSkillOverlay })
+      if (!target && !starOpen) return null
+      return [
+        target ? h(QuickSkillDialog, { key: `quick-${target.normalizedName}`, skill: target, onClose: closeSkillOverlay }) : null,
+        starOpen ? h(StarGuideDialog, { key: 'star-guide', onClose: closeStarGuide }) : null,
+      ]
     }
 
     /**
@@ -2077,6 +2140,8 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       const [done, setDone] = useState(false)
       const [unlock, setUnlock] = useState(null)
       const dialogRef = useRef(null)
+      const installedCountRef = useRef(null)
+      const starAfterDoneRef = useRef(false)
       // 聚焦对话框;Esc 关闭
       useEffect(() => {
         dialogRef.current?.focus()
@@ -2093,12 +2158,21 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         api('me')
           .then((data) => { if (!cancelled) { const account = data.user ? data : null; try { if (account) sessionStorage.setItem(STORAGE_ME, JSON.stringify({ at: Date.now(), user: account.user, expiresAt: account.expiresAt ?? null, loggedInAt: account.loggedInAt ?? null })) } catch { /* 存不下就算了 */ } setUser(account); setUserLoaded(true) } })
           .catch(() => { if (!cancelled) setUserLoaded(true) })
+        api('installed')
+          .then((data) => { if (!cancelled) installedCountRef.current = Array.isArray(data.skills) ? data.skills.length : 0 })
+          .catch(() => { if (!cancelled) installedCountRef.current = -1 })
         return () => { cancelled = true }
       }, [target.normalizedName])
       // 装好停一拍再自动关,让用户看到「安装成功」
       useEffect(() => {
         if (!done) return undefined
-        const timer = setTimeout(onClose, 1400)
+        const timer = setTimeout(() => {
+          const shouldStar = starAfterDoneRef.current && !starPromptSeen()
+          starAfterDoneRef.current = false
+          onClose()
+          // 等快捷弹窗关掉再弹 Star 引导,避免两个弹窗叠在一起
+          if (shouldStar) openStarGuide()
+        }, 1400)
         return () => clearTimeout(timer)
       }, [done, onClose])
 
@@ -2107,8 +2181,14 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
         setBusy(true)
         setError('')
         try {
-          await api('install', { name: target.normalizedName })
+          if (installedCountRef.current === null) {
+            installedCountRef.current = await api('installed')
+              .then((data) => (Array.isArray(data.skills) ? data.skills.length : 0))
+              .catch(() => -1)
+          }
+          const data = await api('install', { name: target.normalizedName })
           installedNamesPromise = null // 名单变了,斜杠候选下次重取
+          if (data.result?.status === 'installed' && installedCountRef.current >= 1 && !starPromptSeen()) starAfterDoneRef.current = true
           setDone(true)
         } catch (failure) {
           if (failure.code === 'NEED_PURCHASE') {
@@ -2126,7 +2206,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           skill: unlock,
           user,
           onClose: () => setUnlock(null),
-          onDone: () => { setUnlock(null); installedNamesPromise = null; setDone(true) },
+          onDone: (data) => { setUnlock(null); installedNamesPromise = null; if (data.result?.status === 'installed' && installedCountRef.current >= 1 && !starPromptSeen()) starAfterDoneRef.current = true; setDone(true) },
           onRefresh: () => { api('me').then((data) => setUser(data.user ? data : null)).catch(() => {}) },
           onNeedLogin: () => { setUnlock(null); setError(T('quickNeedLogin')) },
           onOpenPay: () => { setUnlock(null); setError(T('quickPayInTab')) },
@@ -2176,7 +2256,53 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       return date.toDateString() === new Date().toDateString()
     }
 
-    function AccountMenu({ user, onLogout, onOpenSite, onOpenPay, onNotice, onRefresh }) {
+    /** GitHub Star 引导弹窗:先在插件内讲清步骤,由用户自己点「去 GitHub 点 Star」再打开系统浏览器。 */
+    function StarGuideDialog({ onClose }) {
+      const dialogRef = useRef(null)
+      useEffect(() => {
+        dialogRef.current?.focus()
+        const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [onClose])
+      return h('div', { className: 'dsh-skillpie-overlay', onClick: onClose },
+        h('div', {
+          className: 'dsh-skillpie-dialog dsh-skillpie-dialog--sm dsh-skillpie-star-dialog',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': 'dsh-skillpie-star-title',
+          tabIndex: -1,
+          ref: dialogRef,
+          onClick: (event) => event.stopPropagation(),
+        },
+          h('div', { className: 'dsh-skillpie-dialog-head' },
+            h('h2', { id: 'dsh-skillpie-star-title', className: 'dsh-skillpie-dialog-title' }, T('starTitle'))),
+          h('button', { type: 'button', className: 'dsh-skillpie-star-close', 'aria-label': T('dismiss'), title: T('dismiss'), onClick: onClose }, '×'),
+          h('div', { className: 'dsh-skillpie-dialog-body' },
+            h('div', { className: 'dsh-skillpie-star-lead' },
+              h('span', { className: 'dsh-skillpie-star-badge' }, ICON_GITHUB),
+              h('p', { style: { margin: 0 } }, T('starLead'))),
+            h('ol', { className: 'dsh-skillpie-star-steps' },
+              h('li', { className: 'dsh-skillpie-star-step' },
+                h('span', { className: 'dsh-skillpie-star-num' }, '1'),
+                h('span', null, T('starStep1'))),
+              h('li', { className: 'dsh-skillpie-star-step' },
+                h('span', { className: 'dsh-skillpie-star-num' }, '2'),
+                h('span', null, T('starStep2')))),
+            h('p', { className: 'dsh-skillpie-star-note' }, T('starNote'))),
+          h('div', { className: 'dsh-skillpie-dialog-foot' },
+            h('a', {
+              className: 'dsh-skillpie-button dsh-skillpie-button-sm dsh-skillpie-button-primary dsh-skillpie-star-go',
+              href: GITHUB_URL,
+              target: '_blank',
+              rel: 'noreferrer noopener',
+              title: T('starCtaTitle'),
+              onClick: onClose,
+            }, ICON_GITHUB_STAR, h('span', null, T('starGo'))),
+            h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', onClick: onClose }, T('starLater')))))
+    }
+
+    function AccountMenu({ user, onLogout, onOpenSite, onOpenPay, onOpenStar, onNotice, onRefresh }) {
       const name = T('loggedIn', { name: user?.displayName || user?.username || '' })
       const [open, setOpen] = useState(false)
       const [checkingIn, setCheckingIn] = useState(false)
@@ -2235,6 +2361,12 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       }, [open])
       const points = Number.isFinite(user?.skillPoints) ? Math.trunc(user.skillPoints) : null
       return h('div', { className: 'dsh-skillpie-account', ref: rootRef },
+        h('button', {
+          type: 'button',
+          className: 'dsh-skillpie-star-btn',
+          title: T('starCtaTitle'),
+          onClick: onOpenStar,
+        }, ICON_GITHUB, h('span', null, T('star'))),
         h('button', {
           type: 'button',
           className: 'dsh-skillpie-signin-btn',
@@ -2420,6 +2552,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           kind: 'success',
           text: T(result?.status === 'updated' ? 'noticeUpdated' : 'noticeInstalled', { title, path: result?.path ?? '' }),
         })
+        maybeAutoOpenStarGuide(result, installedNames.length)
         loadInstalled()
         setMe((prev) => (prev ? { ...prev } : prev)) // 重取购买列表
         if (detail && detail.name === name) setDetailTick((n) => n + 1)
@@ -2553,6 +2686,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       const onPurchased = (data, skill) => {
         setUnlockTarget(null)
         setNotice({ kind: 'success', text: T('buyDone', { title: skill.name, path: data.result?.path ?? '' }) })
+        maybeAutoOpenStarGuide(data.result, installedNames.length)
         loadInstalled()
         reloadMe()
       }
@@ -2880,7 +3014,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       // 账户区钉在宿主 tab 行最右侧(见 AccountBar):登录前是「登录 SkillPie」按钮,登录后是会员 / 积分 / 头像昵称
       const accountBar = h(AccountBar, null,
         me
-          ? h(AccountMenu, { user: me.user, onLogout: logout, onOpenSite: (kind) => openSite(kind || 'site'), onOpenPay: openPay, onNotice: setNotice, onRefresh: reloadMe })
+          ? h(AccountMenu, { user: me.user, onLogout: logout, onOpenSite: (kind) => openSite(kind || 'site'), onOpenPay: openPay, onOpenStar: openStarGuide, onNotice: setNotice, onRefresh: reloadMe })
           : h('button', { type: 'button', className: 'dsh-skillpie-button dsh-skillpie-button-sm', disabled: flowState === 'starting', onClick: () => startPair(null) }, T('login')))
 
       const flowStrip = (() => {
@@ -3053,7 +3187,6 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           onFlowChange: (entry) => { writeFlow(entry); setFlow(entry) },
         })
         : null
-
       // 解锁确认弹窗:「去充值」/「去开通」先关掉它再开付款弹窗(两个弹窗不同时开)
       const unlockDialog = unlockTarget
         ? h(UnlockDialog, {
