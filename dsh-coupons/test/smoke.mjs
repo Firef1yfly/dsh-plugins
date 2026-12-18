@@ -96,6 +96,9 @@ async function makeCouponsStub({ token = 'tok_panel' } = {}) {
       if (req.method === 'GET' && req.url.startsWith('/api/me')) {
         return json(200, { ok: true, accounts: [{ userId: 'u1', username: 'alice', displayName: 'Alice' }] })
       }
+      if (req.method === 'GET' && req.url.startsWith('/api/admin/recommend')) {
+        return json(200, { ok: true, items: [{ title: '纸巾', platform: 'taobao', afterPrice: 3.2, price: 11.25, couponDenom: 4, volume: 1000, rebatePoints: 2, tpwd: '￥abc￥' }] })
+      }
       if (req.method === 'GET' && req.url.startsWith('/api/admin/overview')) {
         return json(200, {
           ok: true,
@@ -194,6 +197,10 @@ test('面板动作全部转发到服务端（status/logs/info/bot 管理）', as
   assert.equal(overview.summary.redeemable, 70)
   assert.equal(overview.orders[0].title, '测试商品')
   assert.ok(stub.calls.some((c) => c.path === '/api/admin/overview?userId=u1'), '按 userId 拉取积分与订单')
+
+  const recommend = bodyOf(await api(panel.port, 'recommend'))
+  assert.equal(recommend.items[0].title, '纸巾')
+  assert.ok(stub.calls.some((c) => c.path === '/api/admin/recommend'), '拉取首页好物推荐')
 
   const info = bodyOf(await api(panel.port, 'info'))
   assert.equal(info.bindUrl, `http://127.0.0.1:${stub.port}/`)

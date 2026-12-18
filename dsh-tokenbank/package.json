@@ -1,6 +1,6 @@
 {
   "name": "dsh-tokenbank",
-  "version": "0.3.25",
+  "version": "0.3.26",
   "description": "DSH 免费模型插件：一键使用免费模型，自动更新无须配置；注册领免费 APIKey 送 $5 体验金（注册体验金 14 天有效，首次托管赠送与充值赠送暂不自动失效），TOKEN「炒股」、每日签到、分享领TOKEN、凭证托管（闲置临时额度转永久余额）。TokenBank官网：https://bank.skillpie.cn。",
   "type": "module",
   "license": "MIT",

@@ -57,6 +57,9 @@ export function createRemoteClient({ baseUrl, token, fetchImpl = globalThis.fetc
     redeemInfo(userId) {
       return call(`/api/admin/redeem?userId=${encodeURIComponent(userId)}`)
     },
+    recommend() {
+      return call('/api/admin/recommend').then((data) => data.items ?? [])
+    },
     redeem(body) {
       return call('/api/admin/redeem', { method: 'POST', body })
     },

@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
       modelListUpdated: '模型列表已更新:当前 {n} 个可用模型',
       memberTag: '会员',
       memberOnlyToast: '切换模型失败：需要开通会员',
-      memberOnlyToastDetail: '该模型为会员专享，充值任意档位升级为会员后即可使用',
+      memberOnlyToastDetail: '该模型为会员专享，且仅可使用充值余额；请先充值后再使用',
       reload: '刷新',
       recharge: '充值',
       rechargeTip: '全网最低价：￥10 ≈ 3846万 TOKEN，比官方与中转站省 10%~25%；微信扫码支付秒到账，充值本金永久有效，充值赠送暂不自动失效。',
@@ -112,7 +112,7 @@ window.__ModuleLoader__.load({
       balance: '余额',
       totalEarned: '累计收益',
       totalSpent: '累计消费',
-      pendingUnlock: '注册奖励 {amount} 待解锁：充值任意金额，或托管的 Key 首次调用成功后自动到账；充值解锁的部分 14 天内有效，首次托管赠送暂不自动失效',
+      pendingUnlock: '注册奖励 {amount} 待解锁：托管的 Key 首次调用成功后自动到账；首次托管赠送暂不自动失效',
       depositCount: '托管密钥',
       loginTab: '登录',
       loginTitle: '登录 TokenBank',
@@ -123,6 +123,10 @@ window.__ModuleLoader__.load({
       pairWaitingSub: '登录成功后会自动回到这里',
       pairCancel: '取消',
       pairOpenFailed: '没能自动打开浏览器，请重试',
+      pairClickLogin: '点击登录',
+      pairLinkCopied: '登录链接已复制，请在浏览器中打开',
+      pairLinkCopyFailed: '复制失败，请手动复制登录链接',
+      pairStartFailed: '没能获取登录链接，请重试',
       pairCopyLink: '复制登录链接',
       pairCopied: '已复制，请粘贴到浏览器打开',
       pairExpired: '登录已超时，请重新打开登录面板',
@@ -356,7 +360,7 @@ window.__ModuleLoader__.load({
       modelListUpdated: 'Model list updated — {n} models available now',
       memberTag: 'VIP',
       memberOnlyToast: 'Model switch failed — membership required',
-      memberOnlyToastDetail: 'This model is reserved for members. Top up any plan to upgrade to membership and use it.',
+      memberOnlyToastDetail: 'This model is reserved for members and only paid balance can be used. Please top up first.',
       reload: 'Reload',
       recharge: 'Recharge',
       depositManage: 'Manage keys',
@@ -390,7 +394,7 @@ window.__ModuleLoader__.load({
       balance: 'Balance',
       totalEarned: 'Total earned',
       totalSpent: 'Total spent',
-      pendingUnlock: '{amount} signup bonus locked — unlocks after any recharge, or once a deposited key completes its first successful call; the portion unlocked by recharge is valid for 14 days; the first-hosting bonus does not auto-expire',
+      pendingUnlock: '{amount} signup bonus locked — unlocks once a deposited key completes its first successful call; the first-hosting bonus does not auto-expire',
       depositCount: 'Deposited keys',
       loginTab: 'Sign in',
       loginTitle: 'Sign in to TokenBank',
@@ -401,6 +405,10 @@ window.__ModuleLoader__.load({
       pairWaitingSub: 'You will be signed in here automatically',
       pairCancel: 'Cancel',
       pairOpenFailed: 'Could not open the browser — please try again',
+      pairClickLogin: 'Click to sign in',
+      pairLinkCopied: 'Sign-in link copied — open it in your browser',
+      pairLinkCopyFailed: 'Copy failed — copy the sign-in link manually',
+      pairStartFailed: 'Could not get a sign-in link — please try again',
       pairCopyLink: 'Copy sign-in link',
       pairCopied: 'Copied — paste it into your browser',
       pairExpired: 'Sign-in timed out — reopen the sign-in panel to try again',
@@ -594,7 +602,14 @@ window.__ModuleLoader__.load({
         throw requestError
       }
       // status 响应带回会员身份;缓存到 tbStore,供模型菜单点击拦截做同步判断
-      if (typeof payload.isMember === 'boolean') tbStore.set({ isMember: payload.isMember })
+      if (typeof payload.isMember === 'boolean') {
+        // 会员模型仅可用充值余额；status 连同余额桶返回，缓存给模型菜单点击拦截使用
+        var memberPatch = { isMember: payload.isMember, memberPaidBalanceNanoUSD: null }
+        if (payload.account && typeof payload.account.paid_balance_nano_usd === 'number') {
+          memberPatch.memberPaidBalanceNanoUSD = payload.account.paid_balance_nano_usd
+        }
+        tbStore.set(memberPatch)
+      }
       return payload
     }
 
@@ -688,7 +703,7 @@ window.__ModuleLoader__.load({
 
     var runtimeCtx = null // apply() 注入,overlay 里 addProviderToModels 用
     var tbStore = {
-      state: { authOpen: false, authMode: 'login', lowBalanceSeq: 0 , notify: null, loggedIn: null, isMember: null, tradingOpen: false, tradeView: null, leaderboardEnabled: null, meName: '', meAvatar: '', promoOpen: false, messagesOpen: false, unreadCount: 0},
+      state: { authOpen: false, authMode: 'login', lowBalanceSeq: 0 , notify: null, loggedIn: null, isMember: null, memberPaidBalanceNanoUSD: null, tradingOpen: false, tradeView: null, leaderboardEnabled: null, meName: '', meAvatar: '', promoOpen: false, messagesOpen: false, unreadCount: 0},
       listeners: [],
       get: function () { return tbStore.state },
       subscribe: function (fn) {
@@ -3321,7 +3336,7 @@ window.__ModuleLoader__.load({
 
                   ),
                 ),
-                // 注册解锁奖励提示：$2 待解锁，点击打开托管面板（充值，或托管 Key 首次调用成功即可解锁）
+        // 注册解锁奖励提示：$2 待解锁，点击打开托管面板（托管 Key 首次调用成功即可解锁）
                 data.account && Number(data.account.pending_unlock_nano_usd) > 0
                   ? h('button', {
                       type: 'button',
@@ -3752,6 +3767,67 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /* ── 凭据写入去重 ──────────────────────────────────────────────────────
+     * credentials.set 即使值未变也会重写并广播 credentials/reference-updated,宿主
+     * ModelDirectoryResolver 收到后立刻 catalog.refresh()(菜单会闪一下「正在刷新
+     * 模型列表…」)。点「模型」行每次都查目录,但 accessKey 通常没变,这里按
+     * FNV-1a 64 位指纹(持久化在 localStorage,只用于去重)+ credentials.describe
+     * 确认引用仍配置后跳过写入;换号/重新登录导致指纹变化、或引用被删掉时才写。 */
+    var CREDENTIAL_FINGERPRINT_KEY = 'tb-credential-fingerprint'
+    var lastStoredAccessKey = null
+
+    function accessKeyFingerprint(accessKey) {
+      try {
+        // 同步计算(不依赖安全上下文里的 crypto.subtle,也不拖慢每次同步)
+        var hash = 0xcbf29ce484222325n
+        var prime = 0x100000001b3n
+        var mask = 0xffffffffffffffffn
+        for (var i = 0; i < accessKey.length; i++) {
+          hash ^= BigInt(accessKey.charCodeAt(i))
+          hash = (hash * prime) & mask
+        }
+        return hash.toString(16)
+      } catch (e) { /* 没有 BigInt 的环境退回按本页内存去重 */ }
+      return null
+    }
+
+    function readStoredFingerprint() {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) return window.localStorage.getItem(CREDENTIAL_FINGERPRINT_KEY)
+      } catch (e) {}
+      return null
+    }
+
+    function writeStoredFingerprint(fingerprint) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(CREDENTIAL_FINGERPRINT_KEY, fingerprint)
+      } catch (e) {}
+    }
+
+    async function storeAccessKeyIfNeeded(ctx, accessKey) {
+      var fingerprint = accessKeyFingerprint(accessKey)
+      var known = lastStoredAccessKey === accessKey
+        || (fingerprint !== null && readStoredFingerprint() === fingerprint)
+      if (known) {
+        if (!(ctx.remote.credentials && typeof ctx.remote.credentials.describe === 'function')) return
+        try {
+          var response = await ctx.remote.credentials.describe([KEY_REF])
+          // 兼容两种 remote 返回形态:直接返回记录表,或 RemoteResult { ok, value }
+          var info = response && response.ok === true && response.value ? response.value : response
+          if (info && info[KEY_REF] && info[KEY_REF].configured) {
+            lastStoredAccessKey = accessKey
+            return
+          }
+        } catch (e) { /* describe 失败时按需写入 */ }
+      }
+      // typed gateway 契约:credentials/set 就是两个位置参数 (ref, value)
+      // (packages/api/remotes/lib/client.js zod: parameter_0=ref, parameter_1=value)
+      const stored = await ctx.remote.credentials.set(KEY_REF, accessKey)
+      if (stored && stored.ok === false) throw new Error(stored.error?.message || 'failed to store key')
+      lastStoredAccessKey = accessKey
+      if (fingerprint) writeStoredFingerprint(fingerprint)
+    }
+
     /**
      * Mirror CustomProviderCard: store the credential reference, then set
      * providers.tokenbank fenced on the revision we just read. 与已存 profile
@@ -3763,12 +3839,8 @@ window.__ModuleLoader__.load({
       // 会员标签跟随最新目录,不依赖 settings 是否真的写入(页面刷新后首次同步 profile
       // 往往没变,但标签样式是空的,必须补)。memberOnly 只进标签,不进下面的 provider entries。
       setMemberModels(models.list)
-      // typed gateway 契约:credentials/set 就是两个位置参数 (ref, value)
-      // (packages/api/remotes/lib/client.js zod: parameter_0=ref, parameter_1=value)
-      // 每次都写:credentials 读路径不回传明文,无法 diff;一次写只触发一次目录刷新,代价可接受,
-      // 且能自愈被用户在设置页删掉的引用。
-      const stored = await ctx.remote.credentials.set(KEY_REF, models.accessKey)
-      if (stored && stored.ok === false) throw new Error(stored.error?.message || 'failed to store key')
+      // 凭据未变化时不重复写(避免宿主模型目录刷新造成菜单闪烁);引用被删掉时会补写。
+      await storeAccessKeyIfNeeded(ctx, models.accessKey)
 
       const entries = (models.list || []).map(function (item) {
         if (typeof item === 'string') return { id: item }
@@ -3871,7 +3943,10 @@ window.__ModuleLoader__.load({
         if (!label) return
         var modelId = label.getAttribute('data-model-id')
         if (!modelId || memberModelIds.indexOf(modelId) === -1) return
-        if (tbStore.get().isMember === true) return
+        var memberState = tbStore.get()
+        var paidBalanceKnown = memberState.memberPaidBalanceNanoUSD !== null && memberState.memberPaidBalanceNanoUSD !== undefined
+        var hasPaidBalance = !paidBalanceKnown || memberState.memberPaidBalanceNanoUSD > 0
+        if (memberState.isMember === true && hasPaidBalance) return
         ev.preventDefault()
         ev.stopPropagation()
         if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation()
@@ -3898,7 +3973,7 @@ window.__ModuleLoader__.load({
 
     /* ── auth forms ─────────────────────────────────────────────────────── */
 
-    /** 剪贴板兜底：webview 没有 navigator.clipboard 权限时用临时 textarea + execCommand 复制。 */
+    /** 剪贴板兜底：webview 没有 navigator.clipboard 权限时用临时 textarea + execCommand 复制。返回是否成功。 */
     function fallbackCopy(text) {
       var ta = document.createElement('textarea')
       ta.value = text
@@ -3906,39 +3981,68 @@ window.__ModuleLoader__.load({
       ta.style.opacity = '0'
       document.body.appendChild(ta)
       ta.select()
-      try { document.execCommand('copy') } catch (e) { /* 尽力而为 */ }
-      document.body.removeChild(ta)
+      var ok = false
+      try { ok = document.execCommand('copy') === true } catch (e) { /* 尽力而为 */ }
+      try { document.body.removeChild(ta) } catch (e2) { /* 节点可能已被宿主移除 */ }
+      return ok
+    }
+
+    /** 复制文本：优先 navigator.clipboard，失败/不可用时退回 execCommand。返回 Promise<boolean>。 */
+    function copyText(text) {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          var p = navigator.clipboard.writeText(text)
+          if (p && typeof p.then === 'function') {
+            return p.then(function () { return true }, function () {
+              try { return fallbackCopy(text) } catch (e) { return false }
+            })
+          }
+          return Promise.resolve(true)
+        }
+      } catch (e) { /* 退回 execCommand */ }
+      try { return Promise.resolve(fallbackCopy(text)) } catch (e2) { return Promise.resolve(false) }
     }
 
     /** 登录等待卡片：微信登录必须在系统浏览器里完成（微信授权页的 CSP 不允许在 iframe 内回跳），
-     *  所以这里只做三件事：申请配对码 → 用系统浏览器打开官网登录页(带 ?pair=<code>) → 轮询配对结果。
-     *  用户在官网登录成功后服务端把会话写入配对记录，这里取走即自动登录。 */
+     *  所以这里只做三件事：申请配对码 → 尝试用系统浏览器打开官网登录页(带 ?pair=<code>) → 轮询配对结果。
+     *  有些电脑不会自动跳转到浏览器：底部常驻等宽「点击登录」按钮，点击后再次尝试打开并复制登录链接 +
+     *  toast 提示，用户也能手动把链接粘贴到任意浏览器完成登录。 */
     function AuthCard(props) {
       var t = pageT
       var onAuthed = props.onAuthed
       var portalUrl = String(tbStore.state.portalUrl || 'https://bank.skillpie.cn').replace(/\/+$/, '')
 
       var pairCode = React.useState('')
-      var failed = React.useState('') // '' | 'open' | 'expired'
+      var failed = React.useState('') // '' | 'start' | 'expired'
       var attempt = React.useState(0)
+      var pairUrl = pairCode[0] ? portalUrl + '/?pair=' + pairCode[0] : ''
 
-      // 申请配对码并打开浏览器（重试时重新申请一个）
+      var startAnother = function () {
+        pairCode[1]('')
+        failed[1]('')
+        attempt[1](attempt[0] + 1)
+      }
+
+      // 申请配对码并尝试自动打开浏览器（重试时重新申请一个）
       React.useEffect(function () {
         var stopped = false
+        pairCode[1]('')
+        failed[1]('')
         api('pair-start').then(function (started) {
           if (stopped) return
-          if (!started || !started.code) { failed[1]('open'); return }
+          if (!started || !started.code) { failed[1]('start'); return }
           pairCode[1](started.code)
+          // 自动打开只是尽力而为：失败不拦流程，底部「点击登录」可以再次打开并复制链接
           return api('open-external', { url: portalUrl + '/?pair=' + started.code }).then(function (res) {
-            if (!stopped && (!res || res.ok === false)) failed[1]('open')
-          })
-        }).catch(function () { if (!stopped) failed[1]('open') })
+            if (!stopped && res && res.ok === false) { /* 交给「点击登录」兜底 */ }
+          }).catch(function () {})
+        }).catch(function () { if (!stopped) failed[1]('start') })
         return function () { stopped = true }
       }, [portalUrl, attempt[0]])
 
-      // 轮询配对结果：拿到会话后走统一的登录后流程
+      // 轮询配对结果：拿到会话后走统一的登录后流程；失败/超时后停止轮询
       React.useEffect(function () {
-        if (!pairCode[0]) return
+        if (!pairCode[0] || failed[0]) return
         var stopped = false
         var timer = null
         var tick = async function () {
@@ -3949,34 +4053,36 @@ window.__ModuleLoader__.load({
             if (res && res.status === 'confirmed') { pairCode[1](''); await onAuthed(); return }
             if (res && (res.status === 'expired' || res.status === 'unknown')) { failed[1]('expired'); return }
           } catch (err) { /* 网络抖动：下一轮再试 */ }
-          if (!stopped) timer = window.setTimeout(tick, 2000)
+          if (!stopped && !failed[0]) timer = window.setTimeout(tick, 2000)
         }
         timer = window.setTimeout(tick, 1500)
         return function () { stopped = true; if (timer) window.clearTimeout(timer) }
-      }, [pairCode[0]])
+      }, [pairCode[0], failed[0]])
 
       var boxStyle = { width: '100%', boxSizing: 'border-box', padding: '14px 14px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center' }
+      var fullButtonStyle = Object.assign({}, primaryButtonStyle, {
+        width: '100%', boxSizing: 'border-box', justifyContent: 'center', display: 'inline-flex', alignItems: 'center',
+      })
+      // 点击登录：再试一次系统浏览器，同时把登录链接复制到剪贴板并 toast（有些电脑不会自动跳浏览器）
+      var clickLogin = function () {
+        if (!pairUrl) return
+        copyText(pairUrl).then(function (ok) {
+          tbStore.set({
+            notify: {
+              kind: ok ? 'success' : 'error',
+              title: ok ? pageT('pairLinkCopied') : pageT('pairLinkCopyFailed'),
+              detail: ok ? '' : pairUrl,
+              seq: Date.now(),
+            },
+          })
+        })
+        api('open-external', { url: pairUrl }).catch(function () {})
+      }
       if (failed[0]) {
-        // 打不开浏览器时的兜底：提供「复制登录链接」按钮，让用户手动粘贴到浏览器，
-        // 避免在系统没有默认浏览器关联（Windows「找不到应用程序」）时卡死在这一步。
-        var copied = React.useState(false)
-        var pairUrl = pairCode[0] ? portalUrl + '/?pair=' + pairCode[0] : ''
-        var copyPairLink = function () {
-          if (!pairUrl) return
-          var done = function () {
-            copied[1](true)
-            window.setTimeout(function () { copied[1](false) }, 2500)
-          }
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(pairUrl).then(done, function () { fallbackCopy(pairUrl); done() })
-          } else { fallbackCopy(pairUrl); done() }
-        }
         return h('div', { style: boxStyle },
-          h('div', { style: errorStyle }, t(failed[0] === 'expired' ? 'pairExpired' : 'pairOpenFailed')),
-          failed[0] === 'open' ? h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 } },
-            h('button', { type: 'button', style: quietLinkStyleShared, onClick: copyPairLink }, t(copied[0] ? 'pairCopied' : 'pairCopyLink')),
-            h('button', { type: 'button', style: primaryButtonStyle, onClick: function () { failed[1](''); attempt[1](attempt[0] + 1) } }, t('retry')),
-          ) : h('button', { type: 'button', style: quietLinkStyleShared, onClick: props.onClose }, t('pairCancel')),
+          h('div', { style: errorStyle }, t(failed[0] === 'expired' ? 'pairExpired' : 'pairStartFailed')),
+          h('button', { type: 'button', style: fullButtonStyle, onClick: startAnother }, t('retry')),
+          h('button', { type: 'button', style: quietLinkStyleShared, onClick: props.onClose }, t('pairCancel')),
         )
       }
       return h('div', { style: boxStyle },
@@ -3984,6 +4090,12 @@ window.__ModuleLoader__.load({
         h('div', { style: { fontSize: 13, fontWeight: 600 } }, t('pairWaiting')),
         h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } }, t('pairWaitingSub')),
         h('button', { type: 'button', style: quietLinkStyleShared, onClick: props.onClose }, t('pairCancel')),
+        h('button', {
+          type: 'button',
+          style: Object.assign({}, fullButtonStyle, { opacity: pairUrl ? 1 : 0.5, cursor: pairUrl ? 'pointer' : 'default' }),
+          disabled: !pairUrl,
+          onClick: clickLogin,
+        }, t('pairClickLogin')),
       )
     }
 

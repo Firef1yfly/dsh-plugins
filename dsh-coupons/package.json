@@ -62,5 +62,5 @@
     "test": "node test/smoke.mjs",
     "check": "for f in lib/api.js lib/remote.js lib/index.js; do node --input-type=module -e \"import('./$f').catch((error) => { console.error('$f', error.message); process.exit(1) })\" || exit 1; done; node --input-type=module -e \"globalThis.window={__ModuleLoader__:{load(m){globalThis.__mod=m}}}; import('./lib/client.js').then(() => console.log('client ok', globalThis.__mod.id))\""
   },
-  "displayName": "神券派"
+  "displayName": "微小券"
 }

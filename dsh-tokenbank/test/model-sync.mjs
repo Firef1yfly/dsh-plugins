@@ -40,6 +40,7 @@ Date.now = () => now
 const calls = []
 const profile = { displayName: 'TokenBank', apiKeyEnv: 'TOKENBANK_API_KEY', api: 'openai-completions', baseURL: 'https://gw', models: [{ id: 'glm-4' }] }
 let loggedIn = true
+let currentAccessKey = 'key-1'
 let storedProvider = undefined // describe 返回的 providers.tokenbank
 // glm-vip 是会员专享模型:host 半在条目上带 memberOnly,客户端只拿它生成标签
 let gatewayModels = [{ id: 'glm-4', input: ['text'] }, { id: 'glm-vip', input: ['text'], memberOnly: true }]
@@ -48,7 +49,7 @@ globalThis.fetch = async (url, init) => {
   const body = JSON.parse(init.body)
   calls.push(body.action)
   const reply = (payload) => ({ json: async () => Object.assign({ ok: true }, payload) })
-  if (body.action === 'status') return reply({ loggedIn, accessKey: loggedIn ? 'key-1' : undefined, baseURL: 'https://gw', portalUrl: 'https://p' })
+  if (body.action === 'status') return reply({ loggedIn, accessKey: loggedIn ? currentAccessKey : undefined, baseURL: 'https://gw', portalUrl: 'https://p' })
   if (body.action === 'gateway-models') {
     if (failGatewayOnce) { failGatewayOnce = false; throw new Error('gateway-models unavailable') }
     return reply({ models: gatewayModels, protocol: 'openai-completions' })
@@ -58,8 +59,12 @@ globalThis.fetch = async (url, init) => {
 
 /* ── remote 桩:settings.describe 的 namespaces 是数组(与运行时 typert 契约一致) ── */
 const mutations = [] // settings.mutate 写入的 provider profile
+let credentialConfigured = true
 const remote = {
-  credentials: { set: async (ref, value) => { calls.push('credentials.set:' + ref + '=' + value) } },
+  credentials: {
+    set: async (ref, value) => { calls.push('credentials.set:' + ref + '=' + value) },
+    describe: async (refs) => ({ [refs[0]]: { configured: credentialConfigured, writable: true } }),
+  },
   settings: {
     describe: async () => ({ writable: true, namespaces: [{ ns: 'llm-deepseek', value: {}, revision: 3 }, { ns: 'llm-pi-ai', value: { providers: storedProvider ? { tokenbank: storedProvider } : {} }, revision: 7 }] }),
     mutate: async (ns, ops, expectedRevision) => {
@@ -85,7 +90,16 @@ const ctx = {
 let out
 // ComposerEntry 挂载后会拉一次配额告警并每 60s 轮询:桩定时器永不触发,其请求由 fetch 桩拒绝、
 // 调用方自行 catch,不计入下面的 action 序列断言。
-globalThis.window = { setInterval: () => 0, clearInterval: () => {}, setTimeout: () => 0, clearTimeout: () => {}, __ModuleLoader__: { load(m) { out = m.factory((n) => ({ react: React, 'react-dom': { createPortal: () => {} } })[n] || {}) } } }
+const storage = new Map()
+globalThis.window = {
+  setInterval: () => 0, clearInterval: () => {}, setTimeout: () => 0, clearTimeout: () => {},
+  localStorage: {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => { storage.set(k, String(v)) },
+    removeItem: (k) => { storage.delete(k) },
+  },
+  __ModuleLoader__: { load(m) { out = m.factory((n) => ({ react: React, 'react-dom': { createPortal: () => {} } })[n] || {}) } },
+}
 // eslint-disable-next-line no-eval
 eval(code)
 out.apply(ctx)
@@ -158,15 +172,15 @@ assert.deepEqual(calls, [], '一级触发器(打开根菜单)不应触发同步'
 
 fire('Model')
 await drain()
-assert.deepEqual(calls, ['status', 'gateway-models', 'credentials.set:TOKENBANK_API_KEY=key-1', 'settings.mutate:llm-pi-ai:providers/tokenbank@7'], '每次点「模型」行都立即查,不做节流')
+assert.deepEqual(calls, ['status', 'gateway-models', 'settings.mutate:llm-pi-ai:providers/tokenbank@7'], '每次点「模型」行都立即查,但凭据未变时不重复写(避免宿主目录刷新闪烁)')
 
-/* ④ 窗口过后再点,但已存 profile 与将写入的一致 → 不写 settings(credentials 仍写,读路径不回传明文无法 diff)
+/* ④ 已存 profile 与将写入的一致 → 不写 settings;凭据也未变 → 不写 credentials
  * 已存 profile 含会员模型且不带 memberOnly:若 memberOnly 漏进 entries,比对必然不等,这里就会多出一次 settings.mutate */
 storedProvider = { displayName: 'TokenBank', apiKeyEnv: 'TOKENBANK_API_KEY', api: 'openai-completions', baseURL: 'https://gw', models: [{ id: 'glm-4', input: ['text'] }, { id: 'glm-vip', input: ['text'] }] }
 calls.length = 0
 fire('模型')
 await drain()
-assert.deepEqual(calls, ['status', 'gateway-models', 'credentials.set:TOKENBANK_API_KEY=key-1'], 'profile 未变化时应跳过 settings.mutate')
+assert.deepEqual(calls, ['status', 'gateway-models'], 'profile 与凭据均未变化时不写 settings/credentials')
 
 /* profile 变化(模型多了)→ 重新写入 */
 storedProvider = { ...profile, models: [{ id: 'glm-4' }] }
@@ -174,6 +188,21 @@ calls.length = 0
 fire('模型')
 await drain()
 assert(calls.includes('settings.mutate:llm-pi-ai:providers/tokenbank@7'), '模型列表变化后应重新写入 provider')
+
+/* 凭据 accessKey 变化(重新登录)→ 重新写入 credentials */
+currentAccessKey = 'key-2'
+calls.length = 0
+fire('模型')
+await drain()
+assert.deepEqual(calls, ['status', 'gateway-models', 'credentials.set:TOKENBANK_API_KEY=key-2', 'settings.mutate:llm-pi-ai:providers/tokenbank@7'], 'accessKey 变化时应重写 credentials')
+
+/* 凭据引用被删(describe configured=false)→ 下一次同步补写 */
+credentialConfigured = false
+calls.length = 0
+fire('模型')
+await drain()
+assert.deepEqual(calls, ['status', 'gateway-models', 'credentials.set:TOKENBANK_API_KEY=key-2', 'settings.mutate:llm-pi-ai:providers/tokenbank@7'], '引用被删时应补写 credentials')
+credentialConfigured = true
 
 /* 服务端已登出但本地仍认为登录:status 无 accessKey → 不拉网关、不写 */
 loggedIn = false

@@ -34,6 +34,7 @@ let now = 1_000_000
 Date.now = () => now
 
 let statusIsMember = false
+let statusPaidBalance = 0
 const calls = []
 const gatewayModels = [{ id: 'glm-4', input: ['text'] }, { id: 'glm-vip', input: ['text'], memberOnly: true }]
 globalThis.fetch = async (url, init) => {
@@ -42,7 +43,7 @@ globalThis.fetch = async (url, init) => {
   const reply = (payload) => ({ json: async () => Object.assign({ ok: true }, payload) })
   if (body.action === 'status') {
     return reply({
-      loggedIn: true, isMember: statusIsMember, accessKey: 'key-1',
+      loggedIn: true, isMember: statusIsMember, account: { paid_balance_nano_usd: statusPaidBalance }, accessKey: 'key-1',
       baseURL: 'https://gw', portalUrl: 'https://p',
     })
   }
@@ -65,7 +66,7 @@ const components = {}
 const ctx = {
   locale: {
     register: () => {},
-    bind: () => (k) => (k === 'memberOnlyToast' ? '切换模型失败：需要开通会员' : k === 'memberOnlyToastDetail' ? '该模型为会员专享，充值任意档位升级为会员后即可使用' : k),
+    bind: () => (k) => (k === 'memberOnlyToast' ? '切换模型失败：需要开通会员' : k === 'memberOnlyToastDetail' ? '该模型为会员专享，且仅可使用充值余额；请先充值后再使用' : k),
     subscribe() { return () => {} },
   },
   slots: { inject(n, fn) { fn() }, register(desc, Comp) { components[desc.id] = Comp } },
@@ -90,6 +91,7 @@ components['dsh-tokenbank-entry']()
 await drain()
 assert.equal(calls[0], 'status', '挂载应先查 status')
 assert.equal(store.get().isMember, false, 'status 的 isMember=false 应写入 tbStore')
+assert.equal(store.get().memberPaidBalanceNanoUSD, 0, 'status 的充值余额应写入 tbStore')
 assert.equal(calls.includes('gateway-models'), true, '登录态挂载应拉一次目录')
 
 // 构造一条模型菜单行(button[role="menuitemradio"])点击事件
@@ -117,17 +119,30 @@ assert.equal(ev.immediate, true, '非会员点会员模型应 stopImmediatePropa
 assert.equal(store.get().notify && store.get().notify.kind, 'error', '应弹出错误提示')
 assert.equal(store.get().notify && store.get().notify.title, '切换模型失败：需要开通会员', 'toast 标题应为需要开通会员')
 assert.match(String(store.get().notify && store.get().notify.detail), /会员专享/, 'toast 详情应说明会员专享')
-assert.equal(store.get().notify && store.get().notify.detail, '该模型为会员专享，充值任意档位升级为会员后即可使用', 'toast 详情应引导充值任意档位升级会员')
+assert.equal(store.get().notify && store.get().notify.detail, '该模型为会员专享，且仅可使用充值余额；请先充值后再使用', 'toast 详情应说明会员模型仅可使用充值余额')
 
 // ③ 会员点同一个模型 → 放行
 statusIsMember = true
+statusPaidBalance = 5_000_000_000
 components['dsh-tokenbank-entry']()
 await drain()
 assert.equal(store.get().isMember, true, 'status 的 isMember=true 应写入 tbStore')
+assert.equal(store.get().memberPaidBalanceNanoUSD, statusPaidBalance, 'status 的充值余额应写入 tbStore')
 store.set({ notify: null })
 ev = fireModelClick('glm-vip')
 assert.equal(ev.prevented, false, '会员点会员模型不应被拦截')
 assert.equal(store.get().notify, null, '会员点会员模型不应弹提示')
+
+// ③b 会员但充值余额耗尽 → 仍拦截并提示（仅充值余额可用于会员模型）
+statusPaidBalance = 0
+components['dsh-tokenbank-entry']()
+await drain()
+assert.equal(store.get().isMember, true)
+assert.equal(store.get().memberPaidBalanceNanoUSD, 0)
+store.set({ notify: null })
+ev = fireModelClick('glm-vip')
+assert.equal(ev.prevented, true, '充值余额为 0 时会员模型也应被拦截')
+assert.equal(store.get().notify && store.get().notify.kind, 'error')
 
 // ④ 非会员点普通模型 → 放行
 statusIsMember = false

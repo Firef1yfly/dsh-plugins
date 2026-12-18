@@ -18,10 +18,105 @@ window.__ModuleLoader__.load({
 
     const zh = {
       sidebarLabel: "查券助手",
-      title: "神券派",
+      title: "微小券",
       subtitle: "微信列表里的神券管家",
+      heroTitle1: "微信列表里的",
+      heroTitle2: "神券",
+      heroTitle3: "管家",
+      heroSubtitlePrefix: "微信登录后绑定你的 ",
+      heroSubtitleSuffix: "，发商品链接、淘口令或商品名就能查券；下单自动攒积分，满 100 积分可兑换到微信零钱。",
+      heroH1Title: "发链接/商品名即查券",
+      heroH1Desc: "淘宝、京东商品链接、淘口令、商品名都能查，自动回复优惠和返利积分。",
+      heroH2Title: "下单自动攒积分",
+      heroH2Desc: "订单自动同步，返利积分记入账户；满 100 积分（1 元）即可兑换到微信零钱。",
+      heroH3Title: "官网搜商品、领优惠",
+      heroH3Desc: "网页端聚合搜索淘宝、京东好物，查看我的订单和积分，一键复制领券链接。",
+      demo2User: "https://item.jd.com/100012043978.html 帮看看有券吗",
+      demo2Bot: "京东京造 抽纸\n★【付  费】16.9园\n★【优  惠】满20减3\n★【约  返】28积分\n领券链接：https://u.jd.com/…\n下单自动得积分，兑换发送【兑换】",
+      demo3User: "蓝牙耳机",
+      demo3Bot: "爱国者耳夹式蓝牙耳机\n★【付  费】66.13园\n★【优  惠】满10减3\n★【约  返】209积分\nfù置口令：￥Hy88KpQ2￥\n复製口令或打开对应平台链接领券下単，下単后自动得积分～",
+      demo3Order: "🛍️ 新订单提醒 · 已付款\n淘宝 · 爱国者耳夹式蓝牙耳机\n实付：¥66.13\n获得：209 积分\n订单号：5127976045236098832",
+      demo4User: "￥AbCd1234￥ 帮看看这个有券吗",
+      demo4Bot: "蓝月亮洗衣液 2kg*2瓶\n★【付  费】39.9园\n★【优  惠】满50减10\n★【约  返】68积分\nfù置口令：￥XyZ98765￥\n复製口令打开 tɑo寳 领券下単，下単后自动得积分～",
+      demo4Order: "🛍️ 新订单提醒 · 已付款\n淘宝 · 蓝月亮洗衣液 2kg*2瓶\n实付：¥39.90\n获得：68 积分\n订单号：5127976045236098831",
+      demo5User: "兑换",
+      demo5Bot: "💰 我的积分\n\n可兑换：8888\n待结算：410\n已结算：560\n已兑换：900\n\n最近订单：https://skillpie.cn/o.8yf8",
+      phoneWechatPay: "微信支付",
+      phoneOrdersTitle: "我的订单",
+      phoneOrdersCount: "共 4 笔",
+      phoneOrderRedeemable: "可兑换",
+      phoneOrderPending: "待结算",
+      phoneOrderSettled: "已结算",
+      phoneOrderRedeemed: "已兑换",
+      phoneOrder1: "象印保温杯 316不锈钢 480ml",
+      phoneOrder2: "蓝月亮洗衣液 4斤大瓶装",
+      phoneOrder3: "心相印厨房纸巾 3层75抽*6卷",
+      phoneOrder4: "倍思蓝牙耳机 主动降噪款",
+      phoneTagReceived: "已到账",
+      phoneTagPending: "待结算",
+      phoneTagSettled: "已结算",
+      phoneRedeemPlaceholder: "兑换积分数（可兑 8888）",
+      phoneRedeemBtn: "兑换到微信零钱",
+      phoneRedeemHint: "满 100 积分（1 元）可兑换",
+      phoneRedeemSubmitting: "提交中…",
+      phoneRedeemToast: "🎉 提现已提交！\n88.88 元已转到微信零钱，注意查收",
+      phonePayTitle: "零钱入账提醒",
+      phonePaySub: "已存入微信零钱",
+      phonePayDetail1: "付款方",
+      phonePayDetail1Value: "微小券",
+      phonePayDetail2: "入账方式",
+      phonePayDetail2Value: "商家转账到零钱",
+      phonePayDetail3: "到账时间",
+      phonePayDetail3Value: "刚刚",
+      close: "关闭",
+      phoneQuickStartTitle: "快速入门",
+      phoneCopyOpenTaobao: "打开淘宝领券下单",
+      phoneCopyTag: "复制",
+      phoneQuick1: "：发送淘口令查隐藏优惠券",
+      phoneQuick2: "：发送想买的东西，自动帮你搜券",
+      phoneQuick3: "：发送「兑换」查看积分账单",
+      phoneQuick4: "：在订单页点击「兑换到微信零钱」",
+      phoneQuick5: "：兑换成功后积分自动到账微信零钱",
+      phoneQuick7: "：发送京东商品链接查优惠券",
+      phoneInputPlaceholder: "可按住 转文字",
+      phonePreviewLabel: "微信对话示例",
+      loginModalTitle: "登录微小券",
+      loginCopying: "正在复制登录链接…",
+      loginCopiedHint: "已尝试在浏览器中打开登录页，登录链接也已复制到剪贴板。",
+      loginCopyFailedHint: "自动复制失败，请手动选择下方链接复制到浏览器打开。",
+      copyLoginLink: "复制链接",
+      openLoginPage: "打开登录页",
+      loginModalNote: "如果浏览器没有自动打开，请点击「打开登录页」；仍不可用时可复制上面的链接到浏览器地址栏；登录后回到官网首页按提示绑定微信 ClawBot。",
+      loginTitle: "登录微小券",
+      loginSub: "电脑微信已登录可一键快登，新微信自动注册 SkillPie 账号",
+      wxLogin: "登录微小券",
+      loginStep1Title: "① 登录",
+      loginStep1Desc: "微信一键授权",
+      loginStep2Title: "② 绑定",
+      loginStep2Desc: "微信扫码绑定机器人",
+      loginStep3Title: "③ 查券",
+      loginStep3Desc: "复制商品链接发给机器人",
+      platformTpwd: "淘口令",
+      platformSearch: "商品名查券",
+      platformRedeem: "积分兑零钱",
       pointsTitle: "我的积分",
       pointsHint: "100 积分 = 1 元，在官网兑换到微信零钱",
+      pointsHintShort: "100 积分 = 1 元，满 100 积分可兑换",
+      submitting: "提交中…",
+      ordersSync: "淘宝 / 京东订单自动同步",
+      ordersEmptyHint: "通过机器人查券下单后，会自动同步到这里",
+      recommendTitle: "好物推荐",
+      recommendSub: "精选优惠好物",
+      recommendLoading: "正在挑选好物…",
+      recommendEmpty: "暂时没有推荐商品",
+      copyTpwd: "复制口令",
+      copyLink: "复制链接",
+      getCoupon: "立即领券",
+      copied: "已复制",
+      copyFailed: "复制失败，请长按选择复制",
+      monthlySales: "月销 {n}",
+      rebateEstimate: "约返 {n} 积分",
+      pointsValue: "{n}积分",
       redeemBtn: "兑换到微信零钱",
       redeemPlaceholder: "兑换积分数（100 的整数倍）",
       redeemAll: "全部兑换",
@@ -32,17 +127,22 @@ window.__ModuleLoader__.load({
       redeemFailed: "兑换失败：",
       ptRedeemable: "可兑换",
       ptPending: "待结算",
-      ptReceived: "已结算",
+      ptReceived: "累计已结算",
       ptRedeemed: "已兑换",
       pointsUnit: "积分",
       guidesTitle: "快捷指令",
       guidesIntro: "在微信里给 ClawBot 发这些消息",
+      guidesIntroPrefix: "在微信里给 ",
+      guidesBotName: "微信 ClawBot",
+      guidesIntroSuffix: " 发这些消息",
       guidePoints: "积分",
       guidePointsDesc: "查看积分与最近账单",
       guideWithdraw: "提现",
       guideWithdrawDesc: "获取提现链接，一键兑换到微信零钱",
       guideLink: "商品链接 / 口令",
-      guideLinkDesc: "自动查可用优惠券，下单自动攒积分",
+      guideLinkDesc: "自助查券，下单攒积分",
+      guideSearch: "搜商品",
+      guideSearchDesc: "如「纸巾」，帮你搜全网优惠商品",
       ordersTitle: "我的订单",
       platformTaobao: "淘宝",
       platformJd: "京东",
@@ -96,8 +196,103 @@ window.__ModuleLoader__.load({
       sidebarLabel: "Coupons",
       title: "ShenQuanPai",
       subtitle: "Coupon butler in your WeChat list",
+      heroTitle1: "Your WeChat",
+      heroTitle2: "coupon",
+      heroTitle3: "butler",
+      heroSubtitlePrefix: "Sign in with WeChat and link your ",
+      heroSubtitleSuffix: " — send product links, codes or product names to find coupons; orders earn points, and 100 points can be redeemed to your WeChat wallet.",
+      heroH1Title: "Find coupons by link or name",
+      heroH1Desc: "Taobao and JD links, share codes and product names all work; the bot replies with deals and rebate points.",
+      heroH2Title: "Earn points automatically",
+      heroH2Desc: "Orders sync automatically and rebate points land in your account; 100 points (¥1) can be redeemed to your WeChat wallet.",
+      heroH3Title: "Search products on the website",
+      heroH3Desc: "Search Taobao and JD deals on the web, view your orders and points, and copy coupon links in one click.",
+      demo2User: "https://item.jd.com/100012043978.html any coupons?",
+      demo2Bot: "JD paper tissues\n★【Price】16.9\n★【Deal】20 off 3\n★【Points】~28 pts\nCoupon link: https://u.jd.com/…\nEarn points automatically after ordering; send 【兑换】 to redeem",
+      demo3User: "Bluetooth earbuds",
+      demo3Bot: "Clip-on Bluetooth earbuds\n★【Price】66.13\n★【Deal】10 off 3\n★【Points】~209 pts\nCode: ￥Hy88KpQ2￥\nUse the code or open the platform link to claim the coupon and earn points~",
+      demo3Order: "🛍️ New order · Paid\nTaobao · Clip-on Bluetooth earbuds\nPaid: ¥66.13\nEarned: 209 pts\nOrder #: 5127976045236098832",
+      demo4User: "￥AbCd1234￥ any coupons for this?",
+      demo4Bot: "Laundry detergent 2kg * 2\n★【Price】39.9\n★【Deal】50 off 10\n★【Points】~68 pts\nCode: ￥XyZ98765￥\nOpen Taobao with the code to claim the coupon and earn points~",
+      demo4Order: "🛍️ New order · Paid\nTaobao · Laundry detergent 2kg * 2\nPaid: ¥39.90\nEarned: 68 pts\nOrder #: 5127976045236098831",
+      demo5User: "Redeem",
+      demo5Bot: "💰 My points\n\nRedeemable: 8888\nPending: 410\nSettled: 560\nRedeemed: 900\n\nRecent orders: https://skillpie.cn/o.8yf8",
+      phoneWechatPay: "WeChat Pay",
+      phoneOrdersTitle: "My orders",
+      phoneOrdersCount: "4 orders",
+      phoneOrderRedeemable: "Redeemable",
+      phoneOrderPending: "Pending",
+      phoneOrderSettled: "Settled",
+      phoneOrderRedeemed: "Redeemed",
+      phoneOrder1: "Zojirushi insulated cup 316 480ml",
+      phoneOrder2: "Blue Moon laundry detergent 2kg",
+      phoneOrder3: "Hearttex kitchen tissues 6 rolls",
+      phoneOrder4: "Baseus ANC Bluetooth earbuds",
+      phoneTagReceived: "Received",
+      phoneTagPending: "Pending",
+      phoneTagSettled: "Settled",
+      phoneRedeemPlaceholder: "Points (8888 available)",
+      phoneRedeemBtn: "Redeem to WeChat",
+      phoneRedeemHint: "100 points (¥1) minimum",
+      phoneRedeemSubmitting: "Submitting…",
+      phoneRedeemToast: "🎉 Withdrawal submitted!\n¥88.88 has been sent to your WeChat wallet",
+      phonePayTitle: "Wallet deposit notice",
+      phonePaySub: "Deposited to WeChat wallet",
+      phonePayDetail1: "From",
+      phonePayDetail1Value: "ShenQuanPai",
+      phonePayDetail2: "Method",
+      phonePayDetail2Value: "Merchant transfer",
+      phonePayDetail3: "Time",
+      phonePayDetail3Value: "Just now",
+      phoneQuickStartTitle: "Quick start",
+      phoneCopyOpenTaobao: "Open Taobao to claim & order",
+      phoneCopyTag: "Copy",
+      phoneQuick1: ": send a Taobao share code to find hidden coupons",
+      phoneQuick2: ": send what you want to buy to search for deals",
+      phoneQuick3: ": send \"兑换\" to view your points bill",
+      phoneQuick4: ": tap \"Redeem to WeChat\" on the orders page",
+      phoneQuick5: ": redeemed points are deposited to your WeChat wallet",
+      phoneQuick7: ": send a JD product link to find coupons",
+      phoneInputPlaceholder: "Hold to talk",
+      phonePreviewLabel: "WeChat chat preview",
+      close: "Close",
+      loginModalTitle: "Sign in to ShenQuanPai",
+      loginCopying: "Copying sign-in link…",
+      loginCopiedHint: "Tried to open the sign-in page in your browser; the link was also copied to the clipboard.",
+      loginCopyFailedHint: "Automatic copy failed. Select the link below and copy it to your browser.",
+      copyLoginLink: "Copy link",
+      openLoginPage: "Open sign-in page",
+      loginModalNote: "If the button does not open a window, paste the link above into your browser. After signing in, follow the prompts on the homepage to bind WeChat ClawBot.",
+      loginTitle: "Sign in to ShenQuanPai",
+      loginSub: "Use WeChat on your computer for quick sign-in; new WeChat users get a SkillPie account automatically",
+      wxLogin: "Log in to Weixiaoquan",
+      loginStep1Title: "① Sign in",
+      loginStep1Desc: "WeChat one-click authorization",
+      loginStep2Title: "② Bind",
+      loginStep2Desc: "Scan to bind the bot",
+      loginStep3Title: "③ Search",
+      loginStep3Desc: "Send product links to the bot",
+      platformTpwd: "Share codes",
+      platformSearch: "Search by name",
+      platformRedeem: "Points to wallet",
       pointsTitle: "My points",
       pointsHint: "100 points = ¥1, redeem to your WeChat wallet on the website",
+      pointsHintShort: "100 points = ¥1 · 100+ redeemable",
+      submitting: "Submitting…",
+      ordersSync: "Taobao / JD orders sync automatically",
+      ordersEmptyHint: "Orders placed through the bot will appear here automatically",
+      recommendTitle: "Featured picks",
+      recommendSub: "Coupons and deals selected for you",
+      recommendLoading: "Picking deals…",
+      recommendEmpty: "No recommendations yet",
+      copyTpwd: "Copy code",
+      copyLink: "Copy link",
+      getCoupon: "Get coupon",
+      copied: "Copied",
+      copyFailed: "Copy failed, select and copy manually",
+      monthlySales: "{n} sold",
+      rebateEstimate: "~{n} pts back",
+      pointsValue: "{n} pts",
       redeemBtn: "Redeem to WeChat wallet",
       redeemPlaceholder: "Points to redeem (multiples of 100)",
       redeemAll: "Redeem all",
@@ -108,17 +303,22 @@ window.__ModuleLoader__.load({
       redeemFailed: "Redeem failed: ",
       ptRedeemable: "Redeemable",
       ptPending: "Pending",
-      ptReceived: "Settled",
+      ptReceived: "Settled (total)",
       ptRedeemed: "Redeemed",
       pointsUnit: "pts",
       guidesTitle: "Quick commands",
       guidesIntro: "Send these to ClawBot in WeChat",
+      guidesIntroPrefix: "Send these to ",
+      guidesBotName: "WeChat ClawBot",
+      guidesIntroSuffix: " in WeChat",
       guidePoints: "Points",
       guidePointsDesc: "Check points and recent bills",
       guideWithdraw: "Withdraw",
       guideWithdrawDesc: "Get a link to redeem to your WeChat wallet",
       guideLink: "Product link / code",
       guideLinkDesc: "Find coupons and earn points automatically",
+      guideSearch: "Search product",
+      guideSearchDesc: "e.g. \"tissue\" — find deals across shops",
       ordersTitle: "My orders",
       platformTaobao: "Taobao",
       platformJd: "JD",
@@ -170,16 +370,29 @@ window.__ModuleLoader__.load({
     };
 
     const css = `
-.cpn-page{padding:24px;max-width:none;display:flex;flex-direction:column;gap:16px;color:var(--dsw-alias-label-primary)}
-.cpn-title{font-size:20px;font-weight:600;margin:0}
-.cpn-sub{font-size:13px;color:var(--dsw-alias-label-secondary);margin:4px 0 0;line-height:1.6}
-.cpn-head{display:flex;align-items:center;gap:10px;padding:14px 20px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto;margin:-24px -24px 16px}
+.cpn-page{position:relative;box-sizing:border-box;height:100%;max-height:100%;overflow:hidden;padding:0;max-width:none;display:flex;flex-direction:column;gap:0;color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--cpn-green) 4%,var(--dsw-alias-bg-base));--cpn-green:var(--dsw-alias-state-success-primary);--cpn-green-deep:color-mix(in srgb,var(--dsw-alias-state-success-primary) 80%,var(--dsw-alias-label-primary));--cpn-green-soft:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,transparent);--cpn-card-shadow:0 12px 40px color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent)}
+.cpn-bg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.cpn-bg::before{content:'';position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--dsw-alias-label-primary) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--dsw-alias-label-primary) 5%,transparent) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,black 30%,transparent 75%);mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,black 30%,transparent 75%)}
+.cpn-orb{position:absolute;border-radius:50%;filter:blur(72px)}
+.cpnOrbA{width:44rem;height:44rem;top:-16rem;left:-12rem;background:color-mix(in srgb,var(--cpn-green) 16%,transparent)}
+.cpnOrbB{width:30rem;height:30rem;top:-8rem;right:-10rem;background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 10%,transparent)}
+@media (prefers-reduced-motion: no-preference){
+  .cpn-orb{animation:cpnBgDrift 16s ease-in-out infinite alternate}
+  .cpnOrbB{animation-duration:22s;animation-delay:-6s}
+  @keyframes cpnBgDrift{from{transform:translate(0,0)}to{transform:translate(4rem,2rem)}}
+}
+.cpn-head{position:relative;top:0;z-index:20;background:color-mix(in srgb,var(--dsw-alias-bg-base) 62%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);display:flex;align-items:center;gap:10px;padding:14px 20px 12px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:0 0 auto;margin:0}
+.cpn-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;position:relative;z-index:1}
 [data-sidebar-drawer] .cpn-head{padding-inline-start:max(20px, var(--dsh-frame-leading-clearance, 0px))}
 .cpn-headMark{display:inline-flex;flex:none;color:var(--dsw-alias-state-business-primary)}
 .cpn-headTitle{font-size:15px;line-height:20px;font-weight:600;color:var(--dsw-alias-label-primary);margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cpn-headSubtitle{font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);margin:0;white-space:nowrap}
-.cpn-account{margin-left:auto}
-.cpn-account{position:relative;display:inline-flex;align-items:center}
+.cpn-headLogin{position:relative;overflow:hidden;margin-left:auto;flex:none;border:0;border-radius:10px;padding:7px 14px;font-size:13px;font-weight:600;line-height:20px;cursor:pointer;font-family:inherit;background:var(--cpn-green);color:var(--dsw-alias-label-primary-foreground);box-shadow:0 4px 12px color-mix(in srgb,var(--cpn-green) 24%,transparent)}
+.cpn-headLogin::after{content:"";position:absolute;top:-30%;bottom:-30%;left:0;width:66%;background:linear-gradient(100deg,transparent 0%,color-mix(in srgb,white 6%,transparent) 18%,color-mix(in srgb,white 20%,transparent) 36%,color-mix(in srgb,white 40%,transparent) 50%,color-mix(in srgb,white 20%,transparent) 64%,color-mix(in srgb,white 6%,transparent) 82%,transparent 100%);filter:blur(3px);transform:translateX(-160%) skewX(-14deg);pointer-events:none;animation:cpnLoginShine 7.5s ease-in-out infinite}
+@keyframes cpnLoginShine{0%,45%{transform:translateX(-160%) skewX(-14deg)}100%{transform:translateX(300%) skewX(-14deg)}}
+@media (prefers-reduced-motion: reduce){.cpn-headLogin::after{animation:none;display:none}}
+.cpn-headLogin:hover{background:var(--cpn-green-deep)}
+.cpn-account{margin-left:auto;position:relative;display:inline-flex;align-items:center}
 .cpn-accountTrigger{display:inline-flex;align-items:center;gap:8px;max-width:180px;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;background:transparent;color:var(--dsw-alias-label-primary);font-size:12px;cursor:pointer;font-family:inherit}
 .cpn-accountTrigger:hover,.cpn-accountTrigger[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover)}
 .cpn-avatar{width:20px;height:20px;flex:none;border-radius:50%;object-fit:cover}
@@ -190,63 +403,210 @@ window.__ModuleLoader__.load({
 .cpn-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:100;min-width:144px;padding:4px;display:flex;flex-direction:column;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-menu-surface-fill,var(--dsw-alias-bg-overlay));backdrop-filter:var(--dsw-menu-backdrop-filter,none);box-shadow:var(--dsw-elevation-prominent,0 0 0 .5px var(--dsw-alias-border-l1),0 4px 16px rgba(0,0,0,.08))}
 .cpn-menuItem{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:0;border-radius:var(--dsw-radius-md);background:transparent;cursor:pointer;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);text-align:left;font-family:inherit}
 @media (hover:hover){.cpn-menuItem:hover{background:var(--dsw-alias-interactive-bg-hover)}}
-.cpn-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);padding:20px;display:flex;flex-direction:column;gap:14px}
-.cpn-cardTitle{font-size:15px;font-weight:600;margin:0}
-.cpn-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.cpn-between{justify-content:space-between}
-.cpn-muted{color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6;margin:0}
-.cpn-mono{font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:12px;word-break:break-all}
-.cpn-pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:12px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
-.cpn-pillOk{background:var(--dsw-alias-state-success-tertiary);color:var(--dsw-alias-state-success-primary)}
-.cpn-pillWarn{background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-primary)}
-.cpn-pillErr{background:var(--dsw-alias-state-error-tertiary);color:var(--dsw-alias-state-error-primary)}
-.cpn-pillBiz{background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-state-business-primary)}
-.cpn-btn{appearance:none;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);border-radius:var(--dsw-radius-sm);padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+.cpn-card{box-sizing:border-box;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:20px;padding:28px 24px;box-shadow:var(--cpn-card-shadow);display:flex;flex-direction:column;min-width:0}
+.cpn-cardHead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.cpn-cardTitle{margin:0;font-size:17px;font-weight:600;line-height:1.4;color:var(--dsw-alias-label-primary);white-space:nowrap}
+.cpn-cardSub{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.5}
+.cpn-cardSub strong{font-weight:700;color:var(--dsw-alias-label-primary)}
+.cpn-main{position:relative;z-index:1;width:min(100%,1348px);margin:0 auto;box-sizing:border-box;padding:16px 24px 24px;display:flex;flex-direction:column;gap:18px;container-type:inline-size;container-name:cpnMain}
+.cpn-landing{width:100%;max-width:956px;margin:0 auto;display:grid;grid-template-columns:minmax(0,520px) 400px;justify-content:center;gap:36px;align-items:center;align-content:center;min-height:calc(100vh - 142px);padding:8px 0 24px}
+.cpn-hero{display:grid;gap:20px;min-width:0}
+.cpn-slogan{margin:0;font-size:clamp(32px,3.8vw,48px);font-weight:600;line-height:1.2;letter-spacing:.01em;color:var(--dsw-alias-label-primary)}
+.cpn-slogan em{font-style:normal;color:var(--cpn-green)}
+.cpn-heroSubtitle{margin:0;color:var(--dsw-alias-label-secondary);font-size:15px;line-height:1.8;max-width:34em}
+.cpn-heroSubtitle strong{color:var(--cpn-green);font-weight:600}
+.cpn-highlights{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:18px}
+.cpn-highlights li{display:flex;gap:14px;align-items:flex-start}
+.cpn-hlIcon{width:40px;height:40px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--cpn-green-soft);color:var(--cpn-green);font-size:16px}
+.cpn-hlTitle{font-weight:600;font-size:15px;color:var(--dsw-alias-label-primary)}
+.cpn-hlDesc{color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6;margin-top:2px}
+.cpn-phoneStage{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-width:0}
+.cpn-phone{position:relative;width:292px;max-width:100%;height:560px;box-sizing:border-box;padding:9px;border-radius:44px;background:color-mix(in srgb,black 88%,transparent);box-shadow:0 24px 54px color-mix(in srgb,black 22%,transparent),inset 0 0 0 2px color-mix(in srgb,white 18%,transparent)}
+.cpn-phone::before{content:"";position:absolute;top:14px;left:50%;transform:translateX(-50%);width:88px;height:23px;border-radius:999px;background:color-mix(in srgb,black 90%,transparent);z-index:3}
+.cpn-phoneScreen{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:36px;background:white;color:color-mix(in srgb,black 82%,white)}
+.cpn-phoneStatus{flex:none;display:flex;align-items:center;justify-content:space-between;height:38px;box-sizing:border-box;padding:12px 20px 0;font-size:11px;font-weight:700}
+.cpn-phoneStatusRight{display:flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.2px}
+.cpn-phoneNav{flex:none;display:grid;grid-template-columns:36px 1fr 36px;align-items:center;padding:4px 10px 9px;border-bottom:1px solid color-mix(in srgb,black 7%,white)}
+.cpn-phoneBack{font-size:22px;line-height:1;color:color-mix(in srgb,black 75%,white);padding-left:2px}
+.cpn-phoneNavTitle{display:flex;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpn-phoneAi{flex:none;display:inline-flex;align-items:center;padding:1px 4px;border-radius:4px;background:color-mix(in srgb,black 33%,white);color:white;font-size:9px;font-weight:600;line-height:1.35}
+.cpn-phoneGear{text-align:right;font-size:17px;opacity:.7}
+.cpn-phoneChat{flex:1 1 auto;min-height:0;overflow:hidden;padding:0;background:color-mix(in srgb,black 3%,white)}
+.cpn-demoTrack{display:flex;height:100%;transition:transform .32s ease;will-change:transform}
+.cpn-demoChat{flex:0 0 100%;min-width:0;height:100%;box-sizing:border-box;padding:12px 11px 10px;display:grid;align-content:end;gap:10px;position:relative}
+.cpn-phoneInput{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px 14px;background:color-mix(in srgb,black 3%,white);border-top:1px solid color-mix(in srgb,black 6%,white)}
+.cpn-phoneVoice,.cpn-phoneFace,.cpn-phonePlus{width:26px;height:26px;flex:none;border-radius:50%;border:1.5px solid color-mix(in srgb,black 60%,white);display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:color-mix(in srgb,black 65%,white)}
+.cpn-phonePlaceholder{flex:1;height:30px;border-radius:8px;background:white;display:flex;align-items:center;justify-content:center;font-size:11px;color:color-mix(in srgb,black 38%,white);white-space:nowrap}
+.cpn-quickStart{margin:0;text-align:center;font-size:13px;line-height:1.65;color:var(--dsw-alias-label-secondary);max-width:320px}
+.cpn-quickStart strong{color:var(--cpn-green);font-weight:600}
+.cpn-demoNav{display:flex;align-items:center;justify-content:center;gap:10px}
+.cpn-demoDots{display:flex;align-items:center;gap:6px}
+.cpn-demoDot{width:7px;height:7px;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-border-l2);cursor:pointer;transition:width .18s ease,background .18s ease}
+.cpn-demoDot.active{width:18px;background:var(--cpn-green)}
+.cpn-bubble{max-width:88%;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.55;position:relative;white-space:pre-line;word-break:break-word}
+.cpn-bubbleUser{justify-self:end;background:color-mix(in srgb,var(--cpn-green) 34%,white);color:color-mix(in srgb,black 82%,white);border-bottom-right-radius:3px}
+.cpn-bubbleBot{justify-self:start;background:white;color:color-mix(in srgb,black 82%,white);box-shadow:0 1px 2px color-mix(in srgb,black 8%,transparent);border-bottom-left-radius:3px}
+.cpn-bubbleLink{color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 80%,black)}
+.cpn-bubbleTextCopy{animation:cpnTextSelect 5s ease-in-out infinite;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.cpn-selHandle{position:absolute;width:2px;height:18px;background:var(--cpn-green);border-radius:2px;opacity:0;animation:cpnSelHandle 5s ease-in-out infinite;z-index:4}
+.cpn-selHandle::before{content:"";position:absolute;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--cpn-green)}
+.cpn-selStart{left:-5px;top:-4px}
+.cpn-selStart::before{top:-4px}
+.cpn-selEnd{right:-5px;bottom:-4px}
+.cpn-selEnd::before{bottom:-4px}
+.cpn-bubbleLinkGuide .cpn-bubbleLink{padding:1px 2px;margin:0 -2px;border-radius:3px;animation:cpnLinkHighlight 5s ease-in-out infinite}
+.cpn-copyGuide{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.cpn-linkFinger{position:absolute;left:82%;top:96%;font-size:24px;line-height:1;opacity:0;animation:cpnLinkFinger 5s ease-in-out infinite}
+.cpn-linkRipple{position:absolute;left:56%;top:84%;width:30px;height:30px;margin:-15px;border-radius:50%;border:2px solid var(--cpn-green);opacity:0;animation:cpnLinkRipple 5s ease-out infinite}
+.cpn-guideFinger{position:absolute;left:82%;top:96%;font-size:24px;line-height:1;opacity:0;animation:cpnGuideFinger 5s ease-in-out infinite}
+.cpn-guideRipple{position:absolute;left:44%;top:75%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2px solid var(--cpn-green);opacity:0;animation:cpnGuideRipple 5s ease-out infinite}
+.cpn-guidePopup{position:absolute;left:46%;top:57%;padding:4px 12px;border-radius:7px;background:#1f2937;color:#fff;font-size:11px;font-weight:500;opacity:0;transform:translateY(4px);animation:cpnGuidePopup 5s ease-in-out infinite;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.cpn-guideHint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:4px 12px;border-radius:999px;background:var(--cpn-green);color:#fff;font-size:11px;font-weight:600;white-space:nowrap;opacity:0;animation:cpnGuideHint 5s ease-in-out infinite}
+@keyframes cpnGuideFinger{0%,6%{left:82%;top:96%;opacity:0;transform:scale(1)}12%{opacity:1;left:76%;top:90%}30%{left:44%;top:75%;transform:scale(1)}40%{left:42%;top:74%;transform:scale(.88)}52%{left:42%;top:74%;transform:scale(.88)}64%{left:44%;top:76%;transform:scale(1)}78%{left:62%;top:88%;opacity:1}88%,100%{left:76%;top:96%;opacity:0}}
+@keyframes cpnTextSelect{0%,40%{background-color:transparent;color:inherit}44%,70%{background-color:color-mix(in srgb,var(--cpn-green) 28%,white);color:color-mix(in srgb,var(--cpn-green) 52%,#1f2937)}76%,100%{background-color:transparent;color:inherit}}
+@keyframes cpnSelHandle{0%,40%{opacity:0}44%,70%{opacity:1}76%,100%{opacity:0}}
+@keyframes cpnLinkFinger{0%,6%{left:82%;top:96%;opacity:0;transform:scale(1)}12%{opacity:1;left:76%;top:90%}35%{left:56%;top:84%;transform:scale(1)}44%,52%{left:55%;top:83%;transform:scale(.84)}62%{left:56%;top:84%;transform:scale(1)}76%{left:70%;top:92%;opacity:1}88%,100%{left:82%;top:96%;opacity:0}}
+@keyframes cpnLinkRipple{0%,42%{opacity:0;transform:scale(.4)}48%{opacity:.8;transform:scale(.8)}64%{opacity:0;transform:scale(1.8)}100%{opacity:0}}
+@keyframes cpnLinkHighlight{0%,42%{background-color:transparent}48%,66%{background-color:color-mix(in srgb,var(--cpn-green) 32%,white)}72%,100%{background-color:transparent}}
+@keyframes cpnOrderFinger{0%,8%{left:76%;bottom:2%;opacity:0;transform:scale(1)}16%{left:70%;bottom:8%;opacity:1}34%{left:51%;bottom:6px;transform:scale(1)}42%,50%{left:50%;bottom:2px;transform:scale(.84)}60%{left:51%;bottom:6px;transform:scale(1)}74%{left:68%;bottom:8%;opacity:1}86%,100%{left:76%;bottom:2%;opacity:0}}
+@keyframes cpnOrderRipple{0%,40%{opacity:0;transform:scale(.4)}46%{opacity:.8;transform:scale(.9)}62%{opacity:0;transform:scale(1.9)}100%{opacity:0}}
+@keyframes cpnBtnPress{0%,40%{transform:scale(1)}48%{transform:scale(.95)}60%,100%{transform:scale(1)}}
+@keyframes cpnOrderToast{0%,44%{opacity:0;transform:translateY(-40%) scale(.92)}52%{opacity:1;transform:translateY(-50%) scale(1)}100%{opacity:1;transform:translateY(-50%) scale(1)}}
+@keyframes cpnGuideRipple{0%,30%{opacity:0;transform:scale(.4)}40%{opacity:.7;transform:scale(.8)}55%{opacity:0;transform:scale(1.6)}100%{opacity:0}}
+@keyframes cpnGuidePopup{0%,38%{opacity:0;transform:translateY(4px)}44%,68%{opacity:1;transform:translateY(0)}76%,100%{opacity:0}}
+@keyframes cpnGuideHint{0%,48%{opacity:0;transform:translateX(-50%) translateY(6px)}56%,86%{opacity:1;transform:translateX(-50%) translateY(0)}94%,100%{opacity:0;transform:translateX(-50%) translateY(0)}}
+/* 第一个案例：查券回复后，先出现「正在输入」，再弹出新订单提醒 */
+.cpn-firstSlide .cpn-bubbleTextCopy,.cpn-firstSlide .cpn-selHandle,.cpn-firstSlide .cpn-guideFinger,.cpn-firstSlide .cpn-guideRipple,.cpn-firstSlide .cpn-guidePopup,.cpn-firstSlide .cpn-guideHint{animation-iteration-count:1}
+.cpn-orderTyping{justify-self:start;display:flex;align-items:center;gap:4px;padding:10px 12px;border-radius:10px;border-bottom-left-radius:3px;background:white;box-shadow:0 1px 2px color-mix(in srgb,black 8%,transparent);opacity:0;animation:cpnOrderTypingShow 10s ease both}
+.cpn-orderTyping i{display:block;width:5px;height:5px;border-radius:50%;background:color-mix(in srgb,black 42%,white);animation:cpnOrderTypingDot 1.2s ease-in-out infinite}
+.cpn-orderTyping i:nth-child(2){animation-delay:.16s}
+.cpn-orderTyping i:nth-child(3){animation-delay:.32s}
+.cpn-orderNotice{opacity:0;animation:cpnOrderNoticeIn 10s cubic-bezier(.22,.9,.32,1.08) both}
+@keyframes cpnOrderTypingShow{0%,50%{opacity:0}52%,66%{opacity:1}70%,100%{opacity:0}}
+@keyframes cpnOrderTypingDot{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+@keyframes cpnOrderNoticeIn{0%,68%{opacity:0;transform:translateY(10px) scale(.97)}73%{opacity:1;transform:translateY(-2px) scale(1.01)}77%,100%{opacity:1;transform:translateY(0) scale(1)}}
+.cpn-demoPage{align-content:stretch;align-items:stretch;gap:0;padding:0}
+.cpn-miniPage{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:10px 9px;gap:7px;position:relative;color:color-mix(in srgb,black 82%,white)}
+.cpn-miniHead{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700}
+.cpn-miniHead span:last-child{font-size:10px;font-weight:400;color:color-mix(in srgb,black 45%,white)}
+.cpn-miniStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.cpn-miniStat{background:white;border-radius:8px;padding:6px 1px;text-align:center;font-size:9px;line-height:1.3;color:color-mix(in srgb,black 45%,white)}
+.cpn-miniStat b{display:block;font-size:12px;color:color-mix(in srgb,black 82%,white)}
+.cpn-miniList{background:white;border-radius:9px;padding:2px 8px;display:grid}
+.cpn-miniRow{display:flex;align-items:center;gap:5px;min-width:0;padding:5px 0;border-top:1px solid color-mix(in srgb,black 6%,white);font-size:9px}
+.cpn-miniRow:first-child{border-top:0}
+.cpn-miniTag{flex:none;padding:1px 4px;border-radius:4px;background:var(--cpn-green-soft);color:var(--cpn-green-deep);font-size:8px;white-space:nowrap}
+.cpn-miniTitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.cpn-miniPts{flex:none;font-weight:700;color:color-mix(in srgb,var(--cpn-green) 75%,black)}
+.cpn-miniHint{margin-top:auto;font-size:9px;color:color-mix(in srgb,black 45%,white);text-align:center}
+.cpn-miniRedeem{display:flex;align-items:center}
+.cpn-miniBtn{flex:1;text-align:center;background:var(--cpn-green);color:white;border-radius:7px;padding:8px 8px;font-size:10px;font-weight:600;white-space:nowrap;position:relative;z-index:1}
+.cpn-miniBtnPress{animation:cpnBtnPress 5s ease-in-out infinite}
+.cpn-miniRipple{position:absolute;left:50%;bottom:25px;width:30px;height:30px;margin:0 0 -15px -15px;border-radius:50%;border:2px solid var(--cpn-green);opacity:0;animation:cpnOrderRipple 5s ease-out infinite;z-index:2}
+.cpn-miniFinger{position:absolute;left:76%;bottom:2%;font-size:24px;line-height:1;opacity:0;animation:cpnOrderFinger 5s ease-in-out infinite;z-index:3}
+.cpn-miniToastShow{animation:cpnOrderToast 5s ease infinite;z-index:4}
+.cpn-miniToast{position:absolute;left:14px;right:14px;top:48%;transform:translateY(-50%);background:color-mix(in srgb,black 78%,transparent);color:white;border-radius:10px;padding:10px 12px;font-size:11px;line-height:1.55;text-align:center;white-space:pre-line;box-shadow:0 10px 24px color-mix(in srgb,black 25%,transparent)}
+.cpn-wxPay{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;box-sizing:border-box;padding:16px 14px;text-align:center}
+.cpn-wxPayBadge{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--cpn-green);color:white;font-size:22px;font-weight:700}
+.cpn-wxPayTitle{margin-top:10px;font-size:13px;font-weight:600}
+.cpn-wxPayAmount{margin-top:6px;font-size:28px;font-weight:700;letter-spacing:-.02em;color:color-mix(in srgb,black 82%,white)}
+.cpn-wxPaySub{margin-top:2px;font-size:11px;color:color-mix(in srgb,black 50%,white)}
+.cpn-wxPayCard{width:100%;margin-top:14px;background:white;border-radius:10px;padding:8px 10px;box-sizing:border-box;display:grid;gap:6px}
+.cpn-wxPayRow{display:flex;align-items:center;justify-content:space-between;font-size:10px;color:color-mix(in srgb,black 45%,white)}
+.cpn-wxPayRow strong{font-weight:600;color:color-mix(in srgb,black 78%,white)}
+.cpn-loginOverlay{position:fixed;inset:0;z-index:1100;padding:24px;background:color-mix(in srgb,black 45%,transparent);display:flex;align-items:center;justify-content:center}
+.cpn-loginModal{position:relative;width:min(100%,460px);box-sizing:border-box;padding:24px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:20px;box-shadow:0 20px 60px color-mix(in srgb,black 30%,transparent);color:var(--dsw-alias-label-primary)}
+.cpn-loginModalClose{position:absolute;top:12px;right:14px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:22px;line-height:1;cursor:pointer}
+.cpn-loginModalClose:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.cpn-loginModalTitle{margin:0 0 8px;font-size:17px;font-weight:600}
+.cpn-loginModalText{margin:0 0 14px;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+.cpn-loginUrl{box-sizing:border-box;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5;word-break:break-all;user-select:all;color:var(--dsw-alias-label-primary);margin-bottom:14px}
+.cpn-loginModalActions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.cpn-loginModalNote{margin:12px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+.cpn-homeGrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.cpn-homeRight{display:flex;flex-direction:column;gap:18px;min-width:0}
+.cpn-homeRight>.cpn-card:last-child{flex:1 1 auto}
+.cpn-pointsGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.cpn-point{border:0;background:var(--cpn-green-soft);border-radius:12px;padding:10px 4px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.cpnPointValue{font-size:18px;font-weight:700;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums;line-height:1.35}
+.cpnPointLabel{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.4;white-space:nowrap}
+.cpn-redeemRow{display:flex;gap:10px;align-items:center;margin-top:14px}
+.cpn-redeemInput{flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);border-radius:10px;padding:10px 12px;font-size:14px;font-family:inherit;outline:none}
+.cpn-redeemInput:focus{border-color:var(--dsw-alias-state-success-primary)}
+.cpn-redeemInput:disabled{opacity:.6}
+.cpn-btn{appearance:none;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);border-radius:12px;padding:10px 14px;font-size:14px;cursor:pointer;font-family:inherit;white-space:nowrap}
 .cpn-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.cpn-btn[disabled]{opacity:.55;cursor:default}
-.cpnBtnPrimary{background:var(--dsw-alias-brand-primary);border-color:transparent;color:var(--dsw-alias-label-primary-foreground)}
-.cpnBtnPrimary:hover{opacity:.9}
-.cpnBtnDanger{color:var(--dsw-alias-state-error-primary)}
-.cpnBtnDanger:hover{background:var(--dsw-alias-state-error-tertiary)}
-.cpn-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.cpn-stat{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
-.cpnStatValue{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
-.cpnStatLabel{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.cpn-logs{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:12px}
-.cpn-log{display:flex;gap:8px;align-items:baseline}
-.cpnLogTime{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;flex:none}
-.cpn-logWarn{color:var(--dsw-alias-state-warn-primary)}
-.cpn-logError{color:var(--dsw-alias-state-error-primary)}
-.cpn-kv{display:grid;grid-template-columns:88px 1fr;gap:6px 12px;font-size:13px;align-items:baseline}
-.cpn-kv dt{color:var(--dsw-alias-label-secondary)}
-.cpn-kv dd{margin:0}
+.cpn-btn[disabled]{opacity:.5;cursor:default}
+.cpnBtnPrimary{background:var(--cpn-green);border-color:transparent;color:var(--dsw-alias-label-primary-foreground);font-weight:600;box-shadow:0 6px 20px color-mix(in srgb,var(--cpn-green) 30%,transparent)}
+.cpnBtnPrimary:hover{background:var(--cpn-green-deep)}
+.cpnBtnPrimary[disabled]{background:var(--cpn-green-soft);color:var(--dsw-alias-label-secondary);box-shadow:none;opacity:1;cursor:not-allowed}
+.cpn-cardNote{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
+.cpn-guide{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
+.cpn-guideItem{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dsw-alias-label-secondary)}
+.cpn-guideChip{flex:none;font-family:inherit;font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);background:var(--cpn-green-soft);border-radius:8px;padding:4px 10px}
+.cpn-orders{display:grid;align-content:start}
+.cpn-order{display:flex;align-items:center;gap:8px;min-width:0;padding:10px 0;border-top:1px solid var(--dsw-alias-border-l1)}
+.cpn-order:first-child{border-top:0;padding-top:4px}
+.cpn-orderTitle{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpn-orderPoints{flex:none;font-size:13px;font-weight:700;color:var(--cpn-green-deep);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cpn-platform{flex:none;font-size:11px;padding:2px 6px;border-radius:6px;line-height:1.3;white-space:nowrap;font-weight:600;display:inline-block}
+.cpnPlatform-taobao{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 82%,var(--dsw-alias-label-primary))}
+.cpnPlatform-jd{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,transparent);color:var(--dsw-alias-state-error-primary)}
+.cpn-stage{flex:none;font-size:11px;padding:2px 7px;border-radius:999px;display:inline-block;white-space:nowrap;line-height:1.4}
+.cpnStage-ok{background:var(--cpn-green-soft);color:var(--cpn-green-deep)}
+.cpnStage-wait{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent);color:var(--dsw-alias-state-warn-primary)}
+.cpnStage-pending{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent);color:var(--dsw-alias-state-business-primary)}
+.cpnStage-invalid{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary)}
+.cpn-orderEmpty{padding:26px 0;text-align:center;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.7}
+.cpn-sk{display:block;height:14px;border-radius:6px;background:linear-gradient(90deg,var(--dsw-alias-bg-layer-2) 25%,color-mix(in srgb,var(--dsw-alias-bg-layer-2) 55%,var(--dsw-alias-bg-layer-1)) 37%,var(--dsw-alias-bg-layer-2) 63%);background-size:400% 100%;animation:cpnSkShimmer 1.4s ease infinite}
+@keyframes cpnSkShimmer{0%{background-position:100% 0}100%{background-position:0 0}}
+.cpnSkNum{display:inline-block;width:34px;height:22px;vertical-align:middle}
+.cpn-orderSk{display:flex;align-items:center;gap:8px;min-width:0;padding:10px 0;border-top:1px solid var(--dsw-alias-border-l1)}
+.cpn-orderSk:first-child{border-top:0;padding-top:4px}
+.cpnSkBadge{width:36px;height:18px;flex:none}
+.cpnSkStage{width:44px;height:18px;flex:none}
+.cpnSkTitle{flex:1;min-width:0}
+.cpnSkPoints{width:48px;flex:none}
+.cpn-recommendCard{min-width:0;padding:22px 22px 18px;display:flex;flex-direction:column}
+.cpn-recommendViewport{overflow:hidden}
+.cpn-recommendTrack{display:flex;transition:transform .5s ease;will-change:transform}
+.cpn-recommendSlide{flex:0 0 100%;min-width:0}
+.cpn-recommendGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.cpn-recommendDots{display:flex;justify-content:center;align-items:center;gap:6px;height:18px;padding-top:8px;box-sizing:content-box}
+.cpn-recommendDot{width:6px;height:6px;border:0;padding:0;border-radius:999px;background:var(--dsw-alias-border-l2);cursor:pointer;flex:none;transition:width .25s ease,background .25s ease}
+.cpn-recommendDotActive{width:18px;background:var(--cpn-green)}
+.cpn-promoItem{display:grid;grid-template-columns:68px minmax(0,1fr);gap:9px;padding:10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:color-mix(in srgb,var(--cpn-green) 4%,var(--dsw-alias-bg-layer-1));min-width:0}
+.cpn-promoClickable{cursor:pointer}
+.cpn-promoClickable:hover{border-color:color-mix(in srgb,var(--cpn-green) 40%,var(--dsw-alias-border-l1))}
+.cpn-promoSide{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.cpn-promoThumb{width:68px;height:68px;border-radius:10px;flex:none;object-fit:cover;background:var(--cpn-green-soft);display:flex;align-items:center;justify-content:center;font-size:22px;overflow:hidden}
+img.cpn-promoThumb{cursor:zoom-in}
+.cpn-promoPts{color:var(--dsw-alias-state-warn-primary);font-size:11px;text-align:center;line-height:1.2;white-space:nowrap}
+.cpn-promoMain{min-width:0}
+.cpn-promoTitle{font-size:13px;font-weight:600;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cpn-promoPlatform{display:inline-block;font-size:11px;font-weight:600;padding:0 4px;border-radius:4px;margin-right:4px;line-height:16px;vertical-align:1px}
+.cpn-promoPrice{margin-top:5px;font-size:12px;color:var(--dsw-alias-label-secondary);display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+.cpn-promoAfter{color:var(--cpn-green-deep);font-weight:700;font-size:15px}
+.cpn-promoOrig{text-decoration:line-through}
+.cpn-promoTag{border-radius:6px;padding:1px 6px;background:var(--cpn-green-soft);color:var(--cpn-green-deep);font-size:11px}
+.cpn-promptSales{margin-left:auto;color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap}
+.cpn-promoActions{display:flex;gap:6px;flex-wrap:nowrap;margin-top:7px}
+.cpn-promoActions button,.cpn-promoActions a{flex:1 1 0;min-width:0;box-sizing:border-box;padding:5px 4px;border-radius:8px;font-size:12px;line-height:1.3;white-space:nowrap;text-align:center;cursor:pointer;font-family:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis}
+.cpn-promoCopy{background:var(--cpn-green);color:var(--dsw-alias-label-primary-foreground);border:0;font-weight:600}
+.cpn-promoLink{border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);background:transparent;display:inline-flex;align-items:center;justify-content:center}
+.cpn-promoLoading,.cpn-promoEmpty{padding:36px 0;text-align:center;color:var(--dsw-alias-label-secondary);font-size:13px}
+.cpn-imgViewer{position:fixed;inset:0;z-index:1000;padding:24px;background:color-mix(in srgb,black 78%,transparent);display:flex;align-items:center;justify-content:center;cursor:zoom-out}
+.cpn-imgViewerImg{max-width:min(92vw,760px);max-height:88vh;width:auto;height:auto;border-radius:12px;background:var(--dsw-alias-bg-layer-1);object-fit:contain;box-shadow:0 20px 60px color-mix(in srgb,black 35%,transparent);cursor:default}
+.cpn-imgViewerClose{position:absolute;top:16px;right:20px;width:38px;height:38px;border:0;border-radius:50%;background:color-mix(in srgb,white 16%,transparent);color:white;font-size:26px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .cpn-empty{padding:12px;text-align:center;color:var(--dsw-alias-label-tertiary);font-size:12px;border:1px dashed var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm)}
 .cpn-banner{padding:10px 12px;border-radius:var(--dsw-radius-sm);font-size:13px;line-height:1.5}
 .cpn-bannerErr{background:var(--dsw-alias-state-error-tertiary);color:var(--dsw-alias-state-error-primary)}
 .cpn-bannerWarn{background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-primary)}
 .cpn-bannerOk{background:var(--dsw-alias-state-success-tertiary);color:var(--dsw-alias-state-success-primary)}
-.cpn-textarea{width:100%;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);border-radius:var(--dsw-radius-sm);padding:8px 10px;font-size:13px;font-family:inherit;min-height:104px;resize:vertical;line-height:1.6}
-.cpn-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px;align-items:start}
-.cpn-col{display:flex;flex-direction:column;gap:16px;min-width:0}
-@media (max-width:900px){.cpn-overview{grid-template-columns:minmax(0,1fr)}}
-.cpn-pointsGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.cpn-redeemRow{display:flex;gap:8px;align-items:center}
-.cpn-redeemInput{flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);border-radius:var(--dsw-radius-sm);padding:7px 10px;font-size:13px;font-family:inherit}
-.cpn-point{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);padding:10px 4px;text-align:center;display:flex;flex-direction:column;gap:2px}
-.cpnPointValue{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
-.cpnPointLabel{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.cpn-guide{display:grid;gap:10px}
-.cpn-guideItem{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dsw-alias-label-secondary)}
-.cpn-guideChip{flex:none;font-family:inherit;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2);border-radius:6px;padding:3px 8px}
-.cpn-orders{display:grid;max-height:420px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}
-.cpn-order{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--dsw-alias-border-l1)}
-.cpn-order:first-child{border-top:0;padding-top:2px}
-.cpn-orderThumb{width:40px;height:40px;border-radius:8px;flex:none;object-fit:cover;background:var(--dsw-alias-bg-layer-2);display:flex;align-items:center;justify-content:center;font-size:18px;overflow:hidden}
-.cpn-orderMain{flex:1;min-width:0}
-.cpn-orderTitle{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cpn-orderMeta{font-size:12px;color:var(--dsw-alias-label-secondary);margin-top:3px}
-.cpn-orderSide{flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
-.cpn-orderPts{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.cpn-muted{color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6;margin:0}
+.cpn-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+@container cpnMain (max-width:1000px){.cpn-homeGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cpn-recommendGrid{grid-template-columns:1fr}.cpn-landing{grid-template-columns:minmax(0,1fr) 260px;gap:20px;max-width:100%;min-height:calc(100vh - 142px);padding:8px 0 24px;align-items:center}.cpn-hero{gap:16px}.cpn-slogan{font-size:clamp(26px,3.4vw,36px)}.cpn-heroSubtitle{font-size:13px;line-height:1.75}.cpn-highlights{gap:14px}.cpn-hlIcon{width:34px;height:34px;border-radius:10px;font-size:14px}.cpn-hlTitle{font-size:14px}.cpn-hlDesc{font-size:12px;line-height:1.55}.cpn-phone{width:260px;height:500px;border-radius:40px;padding:8px}.cpn-phoneScreen{border-radius:32px}.cpn-phone::before{top:12px;width:78px;height:20px}.cpn-phoneStatus{height:34px;padding:10px 16px 0;font-size:10px}.cpn-phoneNav{padding:4px 8px 7px}.cpn-phoneNavTitle{font-size:12px}.cpn-phoneBack,.cpn-phoneGear{font-size:14px}.cpn-demoChat{padding:10px 9px 8px}.cpn-bubble{font-size:11px;line-height:1.5;padding:7px 9px}.cpn-phoneInput{padding:6px 9px 10px;gap:6px}.cpn-phonePlaceholder{height:26px;font-size:10px}.cpn-phoneVoice,.cpn-phoneFace,.cpn-phonePlus{width:22px;height:22px;font-size:12px}}
+@container cpnMain (max-width:640px){.cpn-card{padding:22px 18px}.cpn-recommendCard{padding:18px 18px 16px}.cpn-homeGrid{grid-template-columns:minmax(0,1fr)}.cpn-recommendCard{order:1}.cpn-homeRight{order:2}}
 `;
 
     let T = (key) => key;
@@ -305,7 +665,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /* ── 页头账户下拉（头像 + 昵称 → 官网 / 退出登录） ──────────────── */
+    /* ── 页头账户下拉（头像 + 昵称 → 进入官网；插件没有独立登录态，账号来自官网绑定） ── */
 
     function AccountMenu({ account }) {
       const [open, setOpen] = React.useState(false);
@@ -344,7 +704,6 @@ window.__ModuleLoader__.load({
               "div",
               { className: "cpn-menu", role: "menu" },
               h("button", { type: "button", className: "cpn-menuItem", role: "menuitem", onClick: () => { setOpen(false); window.open("https://coupons.skillpie.cn/", "_blank", "noopener"); } }, t("enterSite")),
-              h("button", { type: "button", className: "cpn-menuItem", role: "menuitem", onClick: () => { setOpen(false); api({ action: "logout" }).catch(() => {}); } }, t("logout")),
             )
           : null,
       );
@@ -484,9 +843,200 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /* ── 官网首页同款卡片：我的积分 / 我的订单 / 快捷指令 ───────────── */
+    /* ── 官网首页同款卡片：好物推荐 / 我的积分 / 快捷指令 / 我的订单 ────── */
 
-    function PointsCard({ summary, account, onRedeemed }) {
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.cssText = "position:fixed;opacity:0;left:-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function promoImageUrl(item) {
+      const raw = String((item && item.image) || "");
+      return /^\/\//.test(raw) ? "https:" + raw : raw;
+    }
+
+    function PromoItem({ item, onToast, onZoom }) {
+      const platform = item.platform === "jd" ? "jd" : "taobao";
+      const platformName = platform === "jd" ? t("platformJd") : t("platformTaobao");
+      const rawImg = promoImageUrl(item);
+      const hasImg = /^https?:\/\//i.test(rawImg);
+      const img = hasImg
+        ? h("img", { className: "cpn-promoThumb", src: rawImg, alt: "", loading: "lazy", referrerPolicy: "no-referrer" })
+        : h("div", { className: "cpn-promoThumb", "aria-hidden": true }, "🛍️");
+      const after = item.afterPrice != null ? Number(item.afterPrice) : null;
+      const orig = item.price != null ? Number(item.price) : null;
+      const price = after != null ? after : orig;
+      const priceNode = price != null ? h("span", { className: "cpn-promoAfter" }, `¥${price.toFixed(2)}`) : null;
+      const origNode = orig != null && after != null && orig > after ? h("span", { className: "cpn-promoOrig" }, `¥${orig.toFixed(2)}`) : null;
+      const coupon = Number(item.couponDenom) > 0
+        ? h("span", { className: "cpn-promoTag" }, item.couponThreshold ? `满${Number(item.couponThreshold)}减${Number(item.couponDenom)}` : `${Number(item.couponDenom)}元券`)
+        : null;
+      const sales = Number(item.volume) > 0
+        ? t("monthlySales").replace("{n}", String(Number(item.volume)))
+        : item.annualVol ? t("monthlySales").replace("{n}", String(item.annualVol)) : "";
+      const pts = Number(item.rebatePoints) > 0
+        ? h("span", { className: "cpn-promoPts" }, t("rebateEstimate").replace("{n}", String(Number(item.rebatePoints))))
+        : null;
+      const doCopy = (text) =>
+        copyToClipboard(text).then((ok) => {
+          if (onToast) onToast({ kind: ok ? "Ok" : "Err", text: ok ? t("copied") : t("copyFailed") });
+        });
+      const actions = [];
+      if (item.tpwd) actions.push(h("button", { type: "button", key: "tpwd", className: "cpn-promoCopy", onClick: () => doCopy(item.tpwd) }, t("copyTpwd")));
+      if (item.couponUrl) actions.push(h("a", { key: "coupon", className: "cpn-promoLink", href: item.couponUrl, target: "_blank", rel: "noopener noreferrer" }, t("getCoupon")));
+      if (item.linkUrl) actions.push(h("button", { type: "button", key: "link", className: "cpn-promoCopy", onClick: () => doCopy(item.linkUrl) }, t("copyLink")));
+      const href = item.couponUrl || item.linkUrl || "";
+      const linkable = /^https?:\/\//i.test(href);
+      return h(
+        "div",
+        {
+          className: `cpn-promoItem${linkable ? " cpn-promoClickable" : ""}`,
+          onClick: (event) => {
+            const target = event.target;
+            if (!target || !target.closest) return;
+            if (target.closest("button,a")) return;
+            if (target.closest("img.cpn-promoThumb")) {
+              if (hasImg && onZoom) onZoom(rawImg);
+              return;
+            }
+            if (linkable) window.open(href, "_blank", "noopener,noreferrer");
+          },
+        },
+        h("div", { className: "cpn-promoSide" }, img, pts),
+        h(
+          "div",
+          { className: "cpn-promoMain" },
+          h("div", { className: "cpn-promoTitle" }, h("span", { className: `cpn-promoPlatform cpnPlatform-${platform}` }, platformName), item.title || "商品"),
+          h("div", { className: "cpn-promoPrice" }, priceNode, origNode, coupon, sales ? h("span", { className: "cpn-promptSales" }, sales) : null),
+          actions.length ? h("div", { className: "cpn-promoActions" }, ...actions) : null,
+        ),
+      );
+    }
+
+    function RecommendCard({ items, loading, onToast }) {
+      const list = Array.isArray(items) ? items.filter(Boolean).slice(0, 40) : [];
+      const cardRef = React.useRef(null);
+      const [perPage, setPerPage] = React.useState(10);
+      React.useEffect(() => {
+        const el = cardRef.current;
+        if (!el || typeof ResizeObserver === "undefined") return undefined;
+        const update = () => {
+          const next = el.clientWidth > 0 && el.clientWidth < 560 ? 5 : 10;
+          setPerPage((prev) => (prev === next ? prev : next));
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        return () => observer.disconnect();
+      }, []);
+      const pages = [];
+      for (let i = 0; i < list.length; i += perPage) pages.push(list.slice(i, i + perPage));
+      const pageCount = pages.length;
+      const [page, setPage] = React.useState(0);
+      const [paused, setPaused] = React.useState(false);
+      const [zoom, setZoom] = React.useState(null);
+      React.useEffect(() => {
+        if (paused || pageCount < 2) return undefined;
+        const timer = setInterval(() => setPage((p) => (p + 1) % pageCount), 5000);
+        return () => clearInterval(timer);
+      }, [paused, pageCount]);
+      React.useEffect(() => {
+        if (page >= pageCount) setPage(0);
+      }, [page, pageCount]);
+      React.useEffect(() => {
+        if (!zoom) return undefined;
+        const onKey = (event) => {
+          if (event.key === "Escape") setZoom(null);
+        };
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+      }, [zoom]);
+      const card = h(
+        "section",
+        {
+          ref: cardRef,
+          className: "cpn-card cpn-recommendCard",
+          onMouseEnter: () => setPaused(true),
+          onMouseLeave: () => setPaused(false),
+        },
+        h(
+          "div",
+          { className: "cpn-cardHead" },
+          h("h2", { className: "cpn-cardTitle" }, t("recommendTitle")),
+          h("span", { className: "cpn-cardSub" }, t("recommendSub")),
+        ),
+        pageCount === 0
+          ? h("div", { className: loading ? "cpn-promoLoading" : "cpn-promoEmpty" }, loading ? t("recommendLoading") : t("recommendEmpty"))
+          : h(
+              React.Fragment,
+              null,
+              h(
+                "div",
+                { className: "cpn-recommendViewport" },
+                h(
+                  "div",
+                  { className: "cpn-recommendTrack", style: { transform: `translateX(-${page * 100}%)` } },
+                  ...pages.map((group, gi) =>
+                    h(
+                      "div",
+                      { className: "cpn-recommendSlide", key: `slide-${gi}` },
+                      h(
+                        "div",
+                        { className: "cpn-recommendGrid" },
+                        ...group.map((it, ii) => h(PromoItem, { key: `${it.id || it.title || "item"}-${ii}`, item: it, onToast, onZoom: setZoom })),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              pageCount > 1
+                ? h(
+                    "div",
+                    { className: "cpn-recommendDots" },
+                    ...pages.map((_, i) =>
+                      h("button", {
+                        type: "button",
+                        key: `dot-${i}`,
+                        className: `cpn-recommendDot${i === page ? " cpn-recommendDotActive" : ""}`,
+                        "aria-label": `第 ${i + 1} 页`,
+                        onClick: () => setPage(i),
+                      }),
+                    ),
+                  )
+                : null,
+            ),
+      );
+      if (!zoom) return card;
+      return h(
+        React.Fragment,
+        null,
+        card,
+        h(
+          "div",
+          { className: "cpn-imgViewer", onClick: (event) => { if (event.target === event.currentTarget) setZoom(null); } },
+          h("img", { className: "cpn-imgViewerImg", src: zoom, alt: "" }),
+          h("button", { type: "button", className: "cpn-imgViewerClose", "aria-label": "关闭", onClick: () => setZoom(null) }, "×"),
+        ),
+      );
+    }
+
+    function PointsCard({ summary, account, onRedeemed, loading }) {
       const s = summary || {};
       const redeemable = Number(s.redeemable ?? 0);
       const [auth, setAuth] = React.useState(null);
@@ -505,7 +1055,7 @@ window.__ModuleLoader__.load({
       const cells = [
         [t("ptRedeemable"), s.redeemable],
         [t("ptPending"), s.pending],
-        [t("ptReceived"), s.received],
+        [t("ptReceived"), s.settled ?? s.received],
         [t("ptRedeemed"), s.redeemed],
       ];
       const active = Boolean(auth && auth.state === "active");
@@ -529,7 +1079,12 @@ window.__ModuleLoader__.load({
       return h(
         "section",
         { className: "cpn-card" },
-        h("h3", { className: "cpn-cardTitle" }, t("pointsTitle")),
+        h(
+          "div",
+          { className: "cpn-cardHead" },
+          h("h2", { className: "cpn-cardTitle" }, t("pointsTitle")),
+          h("span", { className: "cpn-cardSub" }, t("pointsHintShort")),
+        ),
         h(
           "div",
           { className: "cpn-pointsGrid" },
@@ -537,29 +1092,27 @@ window.__ModuleLoader__.load({
             h(
               "div",
               { className: "cpn-point", key: `${label}-${index}` },
-              h("div", { className: "cpnPointValue" }, value ?? 0),
+              h("div", { className: "cpnPointValue" }, loading ? h("span", { className: "cpn-sk cpnSkNum" }) : (value ?? 0)),
               h("div", { className: "cpnPointLabel" }, label),
             ),
           ),
         ),
-        h("p", { className: "cpn-muted" }, t("pointsHint")),
-        !auth
-          ? null
-          : !active
-            ? h("p", { className: "cpn-muted" }, auth.hasOpenid === false ? t("redeemNeedOpenid") : t("redeemNeedAuth"))
-            : h(
-                "div",
-                { className: "cpn-redeemRow" },
-                h("input", {
-                  className: "cpn-redeemInput",
-                  inputMode: "numeric",
-                  placeholder: t("redeemPlaceholder"),
-                  value: amount,
-                  onChange: (event) => setAmount(String(event.target.value || "").replace(/\D/g, "")),
-                }),
-                h("button", { type: "button", className: "cpn-btn cpnBtnPrimary", disabled: disabled || !amount, onClick: () => submit(amount) }, busy ? t("unbinding") : t("redeemBtn")),
-                h("button", { type: "button", className: "cpn-btn", disabled, onClick: () => submit(maxAll) }, t("redeemAll")),
-              ),
+        h(
+          "div",
+          { className: "cpn-redeemRow" },
+          h("input", {
+            className: "cpn-redeemInput",
+            inputMode: "numeric",
+            pattern: "[0-9]*",
+            autoComplete: "off",
+            disabled: !active || busy,
+            placeholder: active ? `兑换积分数（可兑 ${redeemable}）` : t("redeemPlaceholder"),
+            value: amount,
+            onChange: (event) => setAmount(String(event.target.value || "").replace(/\D/g, "")),
+          }),
+          h("button", { type: "button", className: "cpn-btn cpnBtnPrimary", disabled: disabled || !amount, onClick: () => submit(amount) }, busy ? t("submitting") : t("redeemBtn")),
+        ),
+        auth && !active ? h("p", { className: "cpn-cardNote" }, auth.hasOpenid === false ? t("redeemNeedOpenid") : t("redeemNeedAuth")) : null,
         note && h(Banner, { kind: note.kind }, note.text),
       );
     }
@@ -569,12 +1122,17 @@ window.__ModuleLoader__.load({
         [t("guidePoints"), t("guidePointsDesc")],
         [t("guideWithdraw"), t("guideWithdrawDesc")],
         [t("guideLink"), t("guideLinkDesc")],
+        [t("guideSearch"), t("guideSearchDesc")],
       ];
       return h(
         "section",
         { className: "cpn-card" },
-        h("h3", { className: "cpn-cardTitle" }, t("guidesTitle")),
-        h("p", { className: "cpn-muted" }, t("guidesIntro")),
+        h(
+          "div",
+          { className: "cpn-cardHead" },
+          h("h2", { className: "cpn-cardTitle" }, t("guidesTitle")),
+          h("span", { className: "cpn-cardSub" }, t("guidesIntroPrefix"), h("strong", null, t("guidesBotName")), t("guidesIntroSuffix")),
+        ),
         h(
           "div",
           { className: "cpn-guide" },
@@ -587,43 +1145,229 @@ window.__ModuleLoader__.load({
 
     function OrdersCard({ orders }) {
       const list = Array.isArray(orders) ? orders : null;
+      const headSub = list && list.length ? t("ordersCount").replace("{n}", String(list.length)) : t("ordersSync");
       return h(
         "section",
         { className: "cpn-card" },
         h(
           "div",
-          { className: "cpn-row cpn-between" },
-          h("h3", { className: "cpn-cardTitle" }, t("ordersTitle")),
-          list && list.length ? h("span", { className: "cpn-muted" }, t("ordersCount").replace("{n}", String(list.length))) : null,
+          { className: "cpn-cardHead" },
+          h("h2", { className: "cpn-cardTitle" }, t("ordersTitle")),
+          h("span", { className: "cpn-cardSub" }, headSub),
         ),
         list === null
-          ? h("div", { className: "cpn-empty" }, t("overviewEmpty"))
+          ? h(
+              "div",
+              { className: "cpn-orders" },
+              ...Array.from({ length: 4 }, (_, i) =>
+                h(
+                  "div",
+                  { className: "cpn-orderSk", key: `sk-${i}` },
+                  h("span", { className: "cpn-sk cpnSkBadge" }),
+                  h("span", { className: "cpn-sk cpnSkStage" }),
+                  h("span", { className: "cpn-sk cpnSkTitle" }),
+                  h("span", { className: "cpn-sk cpnSkPoints" }),
+                ),
+              ),
+            )
           : list.length === 0
-            ? h("div", { className: "cpn-empty" }, t("ordersEmpty"))
+            ? h("div", { className: "cpn-orderEmpty" }, t("ordersEmpty"), h("br"), t("ordersEmptyHint"))
             : h(
                 "div",
                 { className: "cpn-orders" },
                 ...list.map((o) => {
+                  const platform = o.platform === "jd" ? "jd" : "taobao";
+                  const platformName = platform === "jd" ? t("platformJd") : t("platformTaobao");
                   const rawTime = o.payTime || o.createdAt;
                   const date = rawTime ? new Date(rawTime) : null;
-                  const dateText = date && !isNaN(date) ? date.toLocaleDateString() : "";
-                  const priceText = o.price != null && o.price !== "" ? `¥${Number(o.price).toFixed(2)}` : "";
-                  const platformText = o.platform === "jd" ? t("platformJd") : t("platformTaobao");
-                  const metaText = [platformText, dateText, priceText].filter(Boolean).join(" · ");
-                  const pts = Number(o.rebatePoints) > 0 ? `${Number(o.rebatePoints)} ${t("pointsUnit")}` : "—";
-                  const toneKind = o.tone === "ok" ? "Ok" : o.tone === "wait" ? "Warn" : o.tone === "pending" ? "Biz" : "Err";
-                  const thumb = /^https?:\/\//i.test(o.img || "")
-                    ? h("img", { className: "cpn-orderThumb", src: o.img, alt: "", loading: "lazy", referrerPolicy: "no-referrer" })
-                    : h("div", { className: "cpn-orderThumb", "aria-hidden": true }, "🧾");
+                  const dateText = date && !isNaN(date) ? `${date.getMonth() + 1}月${date.getDate()}日` : "";
+                  const metaTitle = `${platformName} · ${dateText}${o.price != null ? ` · 付款 ¥${Number(o.price).toFixed(2)}` : ""}`;
+                  const pts = Number(o.rebatePoints) > 0 ? t("pointsValue").replace("{n}", String(Number(o.rebatePoints))) : "—";
+                  const tone = ["ok", "wait", "pending", "invalid"].includes(o.tone) ? o.tone : "pending";
                   return h(
                     "div",
-                    { className: "cpn-order", key: o.id },
-                    thumb,
-                    h("div", { className: "cpn-orderMain" }, h("div", { className: "cpn-orderTitle" }, o.title || ""), h("div", { className: "cpn-orderMeta" }, metaText)),
-                    h("div", { className: "cpn-orderSide" }, h("div", { className: "cpn-orderPts" }, pts), h(Pill, { kind: toneKind }, o.stage || "")),
+                    { className: "cpn-order", key: o.id, title: metaTitle },
+                    h("span", { className: `cpn-platform cpnPlatform-${platform}` }, platformName),
+                    h("span", { className: `cpn-stage cpnStage-${tone}` }, o.stage || ""),
+                    h("span", { className: "cpn-orderTitle" }, o.title || ""),
+                    h("span", { className: "cpn-orderPoints" }, pts),
                   );
                 }),
               ),
+      );
+    }
+
+    /* ── 未登录首页（复刻官网首页） ─────────────────────────────── */
+
+    function Landing() {
+      const [demoIndex, setDemoIndex] = React.useState(0);
+      const [demoPaused, setDemoPaused] = React.useState(false);
+      const demoSlides = [
+        { kind: "chat", user: "demo4User", bot: "demo4Bot", hint: "phoneQuick1", copyGuide: true, duration: 10000, orderNotice: "demo4Order" },
+        { kind: "chat", user: "demo3User", bot: "demo3Bot", hint: "phoneQuick2", copyGuide: true, duration: 10000, orderNotice: "demo3Order" },
+        { kind: "chat", user: "demo5User", bot: "demo5Bot", hint: "phoneQuick3", linkGuide: true },
+        { kind: "submitted", hint: "phoneQuick4" },
+        { kind: "chat", user: "demo2User", bot: "demo2Bot", hint: "phoneQuick7" },
+      ];
+      const highlights = [["💬", "heroH1Title", "heroH1Desc"], ["🧮", "heroH2Title", "heroH2Desc"], ["🛍️", "heroH3Title", "heroH3Desc"]];
+      React.useEffect(() => {
+        if (demoPaused) return undefined;
+        // 带新订单提醒的案例要演完「查券回复 → 正在输入 → 新订单提醒」，停留更久；其余案例仍为 5 秒
+        const timer = setTimeout(() => setDemoIndex((i) => (i + 1) % demoSlides.length), demoSlides[demoIndex % demoSlides.length].duration ?? 5000);
+        return () => clearTimeout(timer);
+      }, [demoPaused, demoIndex]);
+      const [orderDone, setOrderDone] = React.useState(false);
+      React.useEffect(() => {
+        setOrderDone(false);
+        if (demoSlides[demoIndex % demoSlides.length].kind !== "submitted") return undefined;
+        const jump = setTimeout(() => setOrderDone(true), 2500);
+        return () => clearTimeout(jump);
+      }, [demoIndex]);
+      const activeSlide = demoSlides[demoIndex % demoSlides.length];
+      const isChat = activeSlide.kind === "chat";
+      const showPaid = activeSlide.kind === "paid" || (activeSlide.kind === "submitted" && orderDone);
+      const renderBubbleText = (text) => String(text).split(/(https?:\/\/\S+)/g).map((part, index) => (/^https?:\/\//.test(part) ? h("span", { className: "cpn-bubbleLink", key: index }, part) : part));
+      const renderCopyGuide = () => h("div", { className: "cpn-copyGuide", "aria-hidden": "true" },
+        h("span", { className: "cpn-guideRipple" }),
+        h("span", { className: "cpn-guidePopup" }, t("phoneCopyTag")),
+        h("span", { className: "cpn-guideFinger" }, "👆"),
+        h("span", { className: "cpn-guideHint" }, t("phoneCopyOpenTaobao")),
+      );
+      const renderLinkGuide = () => h("div", { className: "cpn-copyGuide cpn-linkGuide", "aria-hidden": "true" },
+        h("span", { className: "cpn-linkRipple" }),
+        h("span", { className: "cpn-linkFinger" }, "👆"),
+      );
+      const renderOrdersPage = (showGuide) =>
+        h(
+          "div",
+          { className: "cpn-miniPage" },
+          h("div", { className: "cpn-miniHead" }, h("span", null, t("phoneOrdersTitle")), h("span", null, t("phoneOrdersCount"))),
+          h("div", { className: "cpn-miniStats" },
+            ...[[ "phoneOrderRedeemable", "8888" ], [ "phoneOrderPending", "410" ], [ "phoneOrderSettled", "560" ], [ "phoneOrderRedeemed", "900" ]].map(([key, value]) =>
+              h("div", { className: "cpn-miniStat", key }, h("b", null, value), h("span", null, t(key))),
+            ),
+          ),
+          h("div", { className: "cpn-miniList" },
+            ...[[ "phoneOrder1", "560", "phoneTagReceived" ], [ "phoneOrder2", "410", "phoneTagPending" ], [ "phoneOrder3", "320", "phoneTagSettled" ], [ "phoneOrder4", "650", "phoneTagSettled" ]].map(([key, points, tag]) =>
+              h("div", { className: "cpn-miniRow", key },
+                h("span", { className: "cpn-miniTag" }, t(tag)),
+                h("span", { className: "cpn-miniTitle" }, t(key)),
+                h("span", { className: "cpn-miniPts" }, `+${points}`),
+              ),
+            ),
+          ),
+          h("div", { className: "cpn-miniHint" }, t("phoneRedeemHint")),
+          h("div", { className: "cpn-miniRedeem" },
+            h("span", { className: "cpn-miniBtn" + (showGuide ? " cpn-miniBtnPress" : "") }, t("phoneRedeemBtn")),
+          ),
+          showGuide ? h(React.Fragment, null,
+            h("span", { className: "cpn-miniRipple" }),
+            h("span", { className: "cpn-miniFinger" }, "👆"),
+          ) : null,
+        );
+      const renderPaid = () =>
+        h(
+          "div",
+          { className: "cpn-wxPay" },
+          h("div", { className: "cpn-wxPayBadge" }, "¥"),
+          h("div", { className: "cpn-wxPayTitle" }, t("phonePayTitle")),
+          h("div", { className: "cpn-wxPayAmount" }, "¥88.88"),
+          h("div", { className: "cpn-wxPaySub" }, t("phonePaySub")),
+          h("div", { className: "cpn-wxPayCard" },
+            ...[[ "phonePayDetail1", "phonePayDetail1Value" ], [ "phonePayDetail2", "phonePayDetail2Value" ], [ "phonePayDetail3", "phonePayDetail3Value" ]].map(([key, val]) =>
+              h("div", { className: "cpn-wxPayRow", key }, h("span", null, t(key)), h("strong", null, t(val))),
+            ),
+          ),
+        );
+      return h(
+        "div",
+        { className: "cpn-landing" },
+        h(
+          "section",
+          { className: "cpn-hero" },
+          h("h1", { className: "cpn-slogan" }, t("heroTitle1"), h("br"), h("em", null, t("heroTitle2")), t("heroTitle3")),
+          h("p", { className: "cpn-heroSubtitle" }, t("heroSubtitlePrefix"), h("strong", null, "ClawBot"), t("heroSubtitleSuffix")),
+          h("ul", { className: "cpn-highlights" },
+            ...highlights.map(([icon, title, desc], i) =>
+              h("li", { key: i },
+                h("div", { className: "cpn-hlIcon" }, icon),
+                h("div", null, h("div", { className: "cpn-hlTitle" }, t(title)), h("div", { className: "cpn-hlDesc" }, t(desc))),
+              ),
+            ),
+          ),
+        ),
+        h(
+          "section",
+          { className: "cpn-phoneStage", "aria-label": t("phonePreviewLabel") },
+          h(
+            "div",
+            { className: "cpn-phone", "aria-hidden": "true", onMouseEnter: () => setDemoPaused(true), onMouseLeave: () => setDemoPaused(false) },
+            h(
+              "div",
+              { className: "cpn-phoneScreen" },
+              h("div", { className: "cpn-phoneStatus" }, h("span", null, "4:19"), h("span", { className: "cpn-phoneStatusRight" }, h("span", null, "▂▄▆█"), h("span", null, "5G"), h("span", null, "▭"))),
+              h(
+                "div",
+                { className: "cpn-phoneNav" },
+                h("span", { className: "cpn-phoneBack" }, "‹"),
+                h(
+                  "span",
+                  { className: "cpn-phoneNavTitle" },
+                  showPaid
+                    ? t("phoneWechatPay")
+                    : isChat
+                      ? h(React.Fragment, null, t("guidesBotName"), h("span", { className: "cpn-phoneAi" }, "AI"))
+                      : t("phoneOrdersTitle"),
+                ),
+                h("span", { className: "cpn-phoneGear" }, showPaid ? "" : activeSlide.kind === "chat" ? "⚙" : "⋯"),
+              ),
+              h(
+                "div",
+                { className: "cpn-phoneChat" },
+                h(
+                  "div",
+                  { className: "cpn-demoTrack", style: { transform: `translateX(-${demoIndex * 100}%)` } },
+                  ...demoSlides.map((slide, i) => {
+                    const guideOn = i === demoIndex;
+                    if (slide.kind === "chat") {
+                      return h("div", { className: "cpn-demoChat" + (slide.orderNotice ? " cpn-firstSlide" : ""), key: i },
+                        h("div", { className: "cpn-bubble cpn-bubbleUser" }, t(slide.user)),
+                        h("div", { className: "cpn-bubble cpn-bubbleBot" + (slide.linkGuide && guideOn ? " cpn-bubbleLinkGuide" : "") }, slide.copyGuide && guideOn ? h("span", { className: "cpn-bubbleTextCopy" }, renderBubbleText(t(slide.bot))) : renderBubbleText(t(slide.bot)), slide.copyGuide && guideOn ? h(React.Fragment, null, h("span", { className: "cpn-selHandle cpn-selStart" }), h("span", { className: "cpn-selHandle cpn-selEnd" })) : null),
+                        slide.orderNotice && guideOn ? h(React.Fragment, null,
+                          h("div", { className: "cpn-orderTyping", "aria-hidden": "true", key: "typing" }, h("i"), h("i"), h("i")),
+                          h("div", { className: "cpn-bubble cpn-bubbleBot cpn-orderNotice", key: "order" }, renderBubbleText(t(slide.orderNotice))),
+                        ) : null,
+                        slide.copyGuide && guideOn ? renderCopyGuide() : null,
+                        slide.linkGuide && guideOn ? renderLinkGuide() : null,
+                      );
+                    }
+                    if (slide.kind === "paid") return h("div", { className: "cpn-demoChat cpn-demoPage", key: i }, renderPaid());
+                    if (slide.kind === "submitted" && guideOn && orderDone) return h("div", { className: "cpn-demoChat cpn-demoPage", key: i }, renderPaid());
+                    return h("div", { className: "cpn-demoChat cpn-demoPage", key: i }, renderOrdersPage(slide.kind === "submitted" && guideOn));
+                  }),
+                ),
+              ),
+              isChat
+                ? h(
+                    "div",
+                    { className: "cpn-phoneInput" },
+                    h("span", { className: "cpn-phoneVoice" }, "◉"),
+                    h("span", { className: "cpn-phonePlaceholder" }, t("phoneInputPlaceholder")),
+                    h("span", { className: "cpn-phoneFace" }, "☺"),
+                    h("span", { className: "cpn-phonePlus" }, "+"),
+                  )
+                : null,
+            ),
+          ),
+          h(
+            "div",
+            { className: "cpn-demoNav" },
+            h("div", { className: "cpn-demoDots" },
+              ...demoSlides.map((_, i) => h("button", { key: i, type: "button", "aria-label": `案例 ${i + 1}`, className: `cpn-demoDot${i === demoIndex ? " active" : ""}`, onClick: () => setDemoIndex(i) })),
+            ),
+          ),
+          h("p", { className: "cpn-quickStart" }, h("strong", null, t("phoneQuickStartTitle")), t(activeSlide.hint)),
+        ),
       );
     }
 
@@ -636,10 +1380,35 @@ window.__ModuleLoader__.load({
       const me = data.accounts[0] || null;
       const overviewUserId = me ? me.userId : "";
       const [overview, setOverview] = React.useState(null);
+      const [recommend, setRecommend] = React.useState(null);
+      const [recommendLoading, setRecommendLoading] = React.useState(false);
       const [refreshKey, setRefreshKey] = React.useState(0);
       const [busy, setBusy] = React.useState("");
       const [toast, setToast] = React.useState(null);
       const [drafts, setDrafts] = React.useState({});
+      const [loginOpen, setLoginOpen] = React.useState(false);
+      const [loginCopied, setLoginCopied] = React.useState(null);
+      const loginUrl = "https://coupons.skillpie.cn/api/auth/login";
+      const copyLogin = () => {
+        setLoginCopied(null);
+        copyToClipboard(loginUrl).then((ok) => setLoginCopied(Boolean(ok))).catch(() => setLoginCopied(false));
+      };
+      const openLogin = () => {
+        // 必须在点击事件同步调用，否则浏览器会拦截弹窗
+        window.open(loginUrl, "_blank", "noopener");
+        setLoginOpen(true);
+        copyLogin();
+      };
+      React.useEffect(() => {
+        if (!loginOpen) return undefined;
+        const onKey = (event) => { if (event.key === "Escape") setLoginOpen(false); };
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+      }, [loginOpen]);
+      // 官网登录成功（轮询拿到账号）后自动收起登录弹窗
+      React.useEffect(() => {
+        if (me && loginOpen) setLoginOpen(false);
+      }, [me, loginOpen]);
       React.useEffect(() => {
         if (!overviewUserId) return;
         let cancelled = false;
@@ -656,6 +1425,22 @@ window.__ModuleLoader__.load({
           clearInterval(timer);
         };
       }, [overviewUserId, refreshKey]);
+      React.useEffect(() => {
+        if (!overviewUserId) return undefined;
+        let cancelled = false;
+        setRecommendLoading(true);
+        api({ action: "recommend" })
+          .then((res) => {
+            if (!cancelled) setRecommend(res.items || []);
+          })
+          .catch(() => {
+            if (!cancelled) setRecommend((prev) => prev || []);
+          })
+          .finally(() => {
+            if (!cancelled) setRecommendLoading(false);
+          });
+        return () => { cancelled = true; };
+      }, [overviewUserId]);
       React.useEffect(() => {
         if (!toast) return;
         const timer = setTimeout(() => setToast(null), 5000);
@@ -702,33 +1487,61 @@ window.__ModuleLoader__.load({
         "div",
         { className: "cpn-page" },
         h(
+          "div",
+          { className: "cpn-bg", "aria-hidden": "true" },
+          h("div", { className: "cpn-orb cpnOrbA" }),
+          h("div", { className: "cpn-orb cpnOrbB" }),
+        ),
+        h(
           "header",
           { className: "cpn-head" },
           h("span", { className: "cpn-headMark" }, h(BrandLogo, { size: 22 })),
           h("h2", { className: "cpn-headTitle" }, t("title")),
           h("p", { className: "cpn-headSubtitle" }, t("subtitle")),
-          me ? h(AccountMenu, { account: me }) : null,
+          me ? h(AccountMenu, { account: me }) : h("button", { type: "button", className: "cpn-headLogin", onClick: openLogin }, t("wxLogin")),
         ),
-        data.error && !status && h(Banner, { kind: "Err" }, t("hostError") + data.error),
-        !status && data.loading && h("p", { className: "cpn-muted" }, t("loading")),
-        status && !me && h(
-          "section",
-          { className: "cpn-card" },
-          h("h3", { className: "cpn-cardTitle" }, t("bindTitle")),
-          h("p", { className: "cpn-muted" }, t("bindIntro")),
-          h("div", { className: "cpn-row" },
-            h("button", { type: "button", className: "cpn-btn cpnBtnPrimary", onClick: () => window.open("https://coupons.skillpie.cn/", "_blank", "noopener") }, t("openBind")),
-          ),
-          h("p", { className: "cpn-muted" }, t("bindNote")),
-        ),
-        me &&
+        h(
+          "div",
+          { className: "cpn-scroll" },
           h(
             "div",
-            { className: "cpn-overview" },
-            h("div", { className: "cpn-col" }, h(PointsCard, { summary: overview && overview.summary, account: me, onRedeemed: () => setRefreshKey((key) => key + 1) }), h(GuideCard, null)),
-            h(OrdersCard, { orders: overview ? overview.orders : null }),
+            { className: "cpn-main" },
+            data.error && !status && h(Banner, { kind: "Err" }, t("hostError") + data.error),
+          // 先直接展示静态未登录页；账号状态异步返回后若已登录再切换为首页
+          !me && h(Landing),
+          me &&
+            h(
+              "div",
+              { className: "cpn-homeGrid" },
+              h(RecommendCard, { items: recommend, loading: recommendLoading, onToast: setToast }),
+              h(
+                "div",
+                { className: "cpn-homeRight" },
+                h(PointsCard, { summary: overview && overview.summary, account: me, loading: !overview, onRedeemed: () => setRefreshKey((key) => key + 1) }),
+                h(GuideCard, null),
+                h(OrdersCard, { orders: overview ? overview.orders : null }),
+              ),
+            ),
+            toast && h(Banner, { kind: toast.kind }, toast.text),
           ),
-        toast && h(Banner, { kind: toast.kind }, toast.text),
+        ),
+        loginOpen && h(
+          "div",
+          { className: "cpn-loginOverlay", role: "dialog", "aria-modal": "true", "aria-label": t("loginModalTitle"), onClick: (event) => { if (event.target === event.currentTarget) setLoginOpen(false); } },
+          h(
+            "div",
+            { className: "cpn-loginModal" },
+            h("button", { type: "button", className: "cpn-loginModalClose", "aria-label": t("close"), onClick: () => setLoginOpen(false) }, "×"),
+            h("h3", { className: "cpn-loginModalTitle" }, t("loginModalTitle")),
+            h("p", { className: "cpn-loginModalText" }, loginCopied === null ? t("loginCopying") : loginCopied ? t("loginCopiedHint") : t("loginCopyFailedHint")),
+            h("div", { className: "cpn-loginUrl" }, loginUrl),
+            h("div", { className: "cpn-loginModalActions" },
+              h("button", { type: "button", className: "cpn-btn", onClick: copyLogin }, t("copyLoginLink")),
+              h("button", { type: "button", className: "cpn-btn cpnBtnPrimary", onClick: () => window.open(loginUrl, "_blank", "noopener") }, t("openLoginPage")),
+            ),
+            h("p", { className: "cpn-loginModalNote" }, t("loginModalNote")),
+          ),
+        ),
       );
     }
 

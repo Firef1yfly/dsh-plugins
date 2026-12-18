@@ -1150,6 +1150,72 @@ try {
     delete globalThis.localStorage
   }
 
+  /* ── 6. 未登录登录卡片:等待态底部整行等宽「点击登录」,点击复制登录链接并 toast ── */
+  {
+    const code = 'a'.repeat(64)
+    const pairUrl = 'https://bank.skillpie.cn/?pair=' + code
+    const baseFetch = globalThis.fetch
+    const calls = []
+    globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body)
+      calls.push(body)
+      if (body.action === 'pair-start') return { json: async () => ({ ok: true, code }) }
+      if (body.action === 'open-external') return { json: async () => ({ ok: false }) }
+      if (body.action === 'pair-poll') return { json: async () => ({ ok: true, status: 'pending' }) }
+      return { json: async () => ({ ok: true }) }
+    }
+    const copied = []
+    const navDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async (t) => { copied.push(t) } } }, configurable: true })
+    const docDesc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+    globalThis.document = {
+      createElement: () => ({ style: {}, value: '', select() {} }),
+      body: { appendChild() {}, removeChild() {} },
+      execCommand: () => false,
+    }
+    const waitUntil = async (cond, label) => {
+      for (let i = 0; i < 200 && !cond(); i++) await new Promise((r) => setTimeout(r, 5))
+      assert.ok(cond(), '等待超时: ' + label)
+    }
+    const Overlay = comps['dsh-tokenbank-auth']
+    assert.ok(Overlay, '注册了登录入口浮层')
+    store.set({ authOpen: true, loggedIn: false, portalUrl: 'https://bank.skillpie.cn', notify: null, anchor: { right: 300, top: 400 } })
+    hookState.delete(Overlay)
+    const overlayTree = render(Overlay, {})
+    const cardNode = findAll(overlayTree, (n) => typeof n.type === 'function' && n.type.name === 'AuthCard')[0]
+    assert.ok(cardNode, '未登录渲染 AuthCard')
+    const AuthCardComp = cardNode.type
+    hookState.delete(AuthCardComp)
+    render(AuthCardComp, cardNode.props)
+    flush(AuthCardComp) // 只执行首帧 effect:申请配对码 + 空轮询直接返回
+    await waitUntil(() => hookState.get(AuthCardComp).cells[0].value === code, '收到配对码')
+    await waitUntil(() => calls.some((c) => c.action === 'open-external'), '自动打开浏览器尝试')
+    // 自动打开失败也不应进入失败态:仍是等待卡片,带「点击登录」
+    const card = render(AuthCardComp, cardNode.props)
+    const btn = findAll(card, (n) => n.type === 'button' && text(n) === '点击登录')[0]
+    assert.ok(btn, '等待态底部有「点击登录」按钮')
+    assert.equal(btn.props.style.width, '100%', '「点击登录」占满整行')
+    assert.equal(btn.props.disabled, false, '拿到配对码后按钮可用')
+    btn.props.onClick()
+    await waitUntil(() => store.state.notify != null, '点击登录后 toast')
+    assert.equal(copied[0], pairUrl, '点击后把登录链接复制到剪贴板')
+    assert.equal(store.state.notify.kind, 'success', '复制成功为 success toast')
+    assert.equal(store.state.notify.title, '登录链接已复制，请在浏览器中打开')
+    assert.ok(calls.some((c) => c.action === 'open-external' && c.url === pairUrl), '点击时再次尝试打开系统浏览器')
+    // 剪贴板 API 被拒且 execCommand 失败:提示复制失败并带上链接原文
+    Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async () => { throw new Error('denied') } } }, configurable: true })
+    store.set({ notify: null })
+    btn.props.onClick()
+    await waitUntil(() => store.state.notify != null, '复制失败 toast')
+    assert.equal(store.state.notify.kind, 'error', '复制失败为 error toast')
+    assert.equal(store.state.notify.title, '复制失败，请手动复制登录链接')
+    assert.equal(store.state.notify.detail, pairUrl, '失败提示带出链接原文便于手动复制')
+    // 收尾:还原桩
+    globalThis.fetch = baseFetch
+    if (navDesc) Object.defineProperty(globalThis, 'navigator', navDesc); else delete globalThis.navigator
+    if (docDesc) Object.defineProperty(globalThis, 'document', docDesc); else delete globalThis.document
+  }
+
   // 支付宝彻底退出插件:三份源码都不再引用(文案、收银台页、打开外部浏览器)
   for (const file of ['lib/client.js', 'lib/index.js', 'lib/tb.js', 'locale/zh.json', 'locale/en.json']) {
     const code = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8')

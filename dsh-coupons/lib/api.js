@@ -87,6 +87,9 @@ export function createApiHandler(service) {
           if (!body?.userId) throw new Error('缺少 userId')
           result = await service.overview(String(body.userId))
           break
+        case 'recommend':
+          result = { items: await service.recommend() }
+          break
         case 'redeem/info':
           if (!body?.userId) throw new Error('缺少 userId')
           result = await service.redeemInfo(String(body.userId))
