@@ -10,12 +10,12 @@
         "免费模型",
         "API Key"
       ],
-      "downloads": 719307,
+      "downloads": 937279,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
-      "stars": 5,
+      "stars": 6,
       "author": "skillpie",
       "homepage": "https://github.com/skillpie/dsh-plugins",
       "enrichSource": "awesome-dsh-plugin",
@@ -42,14 +42,14 @@
       "homepage": "https://github.com/skillpie/dsh-plugins/tree/main/dsh-remote-relay",
       "category": "remote",
       "descriptionEn": "Reach any DeepSeek Harness host by its 8-digit code through a relay origin: a browser-surface remote control with relay-prefixed GUI passthrough, per-host WebSocket muxing, a visitor fetch/WebSocket shim that rewrites same-origin calls, owner-only HTTP APIs, and optional concealment of the code in the URL via an origin-level Service Worker. Off by default; it must be enabled from the owner panel in the sidebar. Once enabled, it connects out to the author's relay dsh.skillpie.cn, and whoever holds the code gets full control of the GUI on this machine.",
-      "stars": 5,
-      "downloads": 6324,
+      "stars": 6,
+      "downloads": 6910,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
       "enrichSource": "awesome-dsh-plugin",
-      "enrichedAt": "2026-12-17",
+      "enrichedAt": "2026-12-18",
       "icon": "https://cdn.jsdelivr.net/npm/dsh-remote-relay/icon.svg"
     },
     {
@@ -64,14 +64,14 @@
       "homepage": "https://github.com/skillpie/dsh-plugins/tree/main/dsh-skillpie",
       "category": "skill",
       "descriptionEn": "Skill marketplace in the DSH sidebar: browse and search the SkillPie skill library, install agent skills into ~/.agents/skills with one click so new sessions can use them, plus a same-origin search/detail/install/installed API that conversation tools can reuse.",
-      "stars": 5,
-      "downloads": 270575,
+      "stars": 6,
+      "downloads": 828697,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
       "enrichSource": "awesome-dsh-plugin",
-      "enrichedAt": "2026-12-17",
+      "enrichedAt": "2026-12-18",
       "icon": "https://cdn.jsdelivr.net/npm/dsh-skillpie/icon.svg"
     },
     {
@@ -82,16 +82,16 @@
       "tags": [
         "邮箱"
       ],
-      "downloads": 2531,
+      "downloads": 2595,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-17",
+        "end": "2026-12-16"
       },
       "stars": 6,
       "author": "skillpie",
       "homepage": "https://github.com/skillpie/dsh-plugins",
       "enrichSource": "npm-probe",
-      "enrichedAt": "2026-12-17",
+      "enrichedAt": "2026-12-18",
       "icon": "https://cdn.jsdelivr.net/npm/dsh-skillpie-mail/icon.svg"
     },
     {
@@ -106,14 +106,14 @@
       "homepage": "https://github.com/skillpie/dsh-plugins/tree/main/dsh-datasource",
       "category": "tools",
       "descriptionEn": "Connect SQLite, PostgreSQL, or MySQL databases in DeepSeek Harness: browse table structure and data, run SQL, and let the assistant query and edit data directly in the conversation.",
-      "stars": 5,
-      "downloads": 3639,
+      "stars": 6,
+      "downloads": 3807,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
       "enrichSource": "awesome-dsh-plugin",
-      "enrichedAt": "2026-12-17",
+      "enrichedAt": "2026-12-18",
       "icon": "https://cdn.jsdelivr.net/npm/dsh-datasource/icon.svg"
     },
     {
@@ -132,7 +132,7 @@
       "stars": 6,
       "enrichSource": "npm-probe",
       "version": "0.1.4",
-      "enrichedAt": "2026-12-17",
+      "enrichedAt": "2026-12-18",
       "icon": "https://cdn.jsdelivr.net/npm/dsh-vibedraw/icon.svg",
       "screenshots": [
         "https://raw.githubusercontent.com/skillpie/dsh-plugins/HEAD/dsh-vibedraw/docs/screenshots/panel-overview.jpg?v=a56e0725ebcb",
@@ -140,10 +140,10 @@
         "https://raw.githubusercontent.com/skillpie/dsh-plugins/HEAD/dsh-vibedraw/docs/screenshots/domain-model-template.jpg?v=53d115115ee4",
         "https://raw.githubusercontent.com/skillpie/dsh-plugins/HEAD/dsh-vibedraw/docs/screenshots/mindmap-template.jpg?v=939c707cc97f"
       ],
-      "downloads": 1048,
+      "downloads": 1296,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-17",
+        "end": "2026-12-16"
       }
     },
     {
@@ -161,14 +161,14 @@
         "https://raw.githubusercontent.com/skillpie/dsh-plugins/HEAD/dsh-gitx/docs/screenshot.png?v=e26b03031577"
       ],
       "descriptionEn": "Git workbench for DeepSeek Harness: session-header chips keep branch, change count and sync state at hand for in-place switching, review and pull/push; the full window adds a lane commit graph, block-level staging, interactive rebase and history rewrite with restore points, batch cherry-pick, a three-way conflict editor, inline blame, worktree management and Git LFS import/export.",
-      "stars": 5,
-      "downloads": 2550,
+      "stars": 6,
+      "downloads": 2617,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
       "enrichSource": "awesome-dsh-plugin",
-      "enrichedAt": "2026-12-17",
+      "enrichedAt": "2026-12-18",
       "icon": "https://cdn.jsdelivr.net/npm/dsh-gitx@0.2.2/icon.svg"
     },
     {
@@ -185,14 +185,14 @@
       "category": "browser",
       "icon": "https://raw.githubusercontent.com/skillpie/dsh-plugins/main/dsh-webkit/assets/icon-180.png",
       "descriptionEn": "Element picker and free-size viewport for the right-sidebar browser: hover-highlight a page element to send its selector, styles and HTML snippet into the chat draft, and resize the webview to remembered device presets with auto-fit scaling.",
-      "stars": 5,
-      "downloads": 2043,
+      "stars": 6,
+      "downloads": 2279,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
       "enrichSource": "awesome-dsh-plugin",
-      "enrichedAt": "2026-12-17"
+      "enrichedAt": "2026-12-18"
     },
     {
       "package": "dsh-termbar",
@@ -206,14 +206,14 @@
       "homepage": "https://github.com/skillpie/dsh-plugins/tree/main/dsh-termbar",
       "category": "ui",
       "descriptionEn": "Terminal panel toggle for the DSH web GUI: a header button that opens and closes a bottom terminal panel backed by a PTY engine over the subprocess service, with a same-origin control API, WebSocket I/O, session list and scrollback.",
-      "stars": 5,
-      "downloads": 1830,
+      "stars": 6,
+      "downloads": 2062,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
       "enrichSource": "awesome-dsh-plugin",
-      "enrichedAt": "2026-12-17",
+      "enrichedAt": "2026-12-18",
       "icon": "https://cdn.jsdelivr.net/npm/dsh-termbar/icon.svg"
     },
     {
@@ -228,14 +228,14 @@
       "homepage": "https://github.com/skillpie/dsh-plugins/tree/main/dsh-project-report",
       "category": "workflow",
       "descriptionEn": "Project reporting in the DSH sidebar: draft a per-project report from its git commits and session records with one click, run it on a built-in schedule with a configurable daily cutover offset, and optionally submit Moka overtime automatically; all sessions of a project share one report.",
-      "stars": 5,
-      "downloads": 1840,
+      "stars": 6,
+      "downloads": 2085,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
       "enrichSource": "awesome-dsh-plugin",
-      "enrichedAt": "2026-12-17",
+      "enrichedAt": "2026-12-18",
       "icon": "https://cdn.jsdelivr.net/npm/dsh-project-report/icon.svg"
     },
     {
@@ -252,14 +252,14 @@
       "author": "ranxianglei",
       "category": "session",
       "descriptionEn": "The official billion-context plugin: a context-compression plugin for small context windows (a 100K context is enough), token savings (5x fewer tokens), and month-long single sessions (billions of tokens).",
-      "stars": 9427,
-      "downloads": 4023926,
+      "stars": 9509,
+      "downloads": 3736495,
       "downloadsWindow": {
-        "start": "2026-11-16",
-        "end": "2026-12-15"
+        "start": "2026-11-18",
+        "end": "2026-12-17"
       },
       "enrichSource": "awesome-dsh-plugin",
-      "enrichedAt": "2026-12-17"
+      "enrichedAt": "2026-12-18"
     }
   ],
   "updated": "2026-12-18"
