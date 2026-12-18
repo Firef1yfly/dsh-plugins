@@ -29,7 +29,22 @@ eval(code)
 out.apply(ctx)
 for (const want of ['conversation.input.right', 'shell.overlay', 'settings.models.provider-card', 'settings.models.footer'])
   assert(slotNames.includes(want), 'missing inject: ' + want)
-assert(regs.filter((n) => n === 'shell.overlay').length === 7, 'shell.overlay 需要 notify/auth/lowbalance/trading/messages/promo/deposit 七个注册')
+assert(regs.filter((n) => n === 'shell.overlay').length === 6, 'shell.overlay 需要 notify/auth/lowbalance/trading/messages/deposit 六个注册')
+// 官网与新版插件不再展示签到入口；旧版插件调用的动作继续保留兼容。
+assert.doesNotMatch(code, /api\('checkin-(?:status|do)'\)/, '新版账户面板不再请求签到接口')
+const indexCode = fs.readFileSync(new URL('../lib/index.js', import.meta.url), 'utf8')
+assert.match(indexCode, /case 'checkin-status':/, '保留旧插件的签到状态动作')
+assert.match(indexCode, /case 'checkin-do':/, '保留旧插件的签到动作')
+// 推广入口同样从新版 UI 下线，但旧插件依赖的 host action 保留。
+assert.doesNotMatch(code, /api\('promo-summary'\)/, '新版账户面板不再请求推广概览')
+assert.doesNotMatch(code, /PromoOverlay|promoOpen/, '新版不再挂载推广弹窗')
+assert.match(indexCode, /case 'promo-summary':/, '保留旧插件的推广概览动作')
+// 站内信入口只保留在账户弹窗标题行右上角。
+assert.equal((code.match(/h\(MessagesButton, null\)/g) || []).length, 1, '站内信按钮只渲染一次')
+const titleRowStart = code.indexOf('h(TokenBankLogo, { size: 16, style:')
+const titleRowEnd = code.indexOf('data && data.loggedIn', titleRowStart)
+const messagesButtonAt = code.indexOf('h(MessagesButton, null)', titleRowStart)
+assert.ok(messagesButtonAt > titleRowStart && messagesButtonAt < titleRowEnd, '站内信入口位于账户弹窗标题行')
 
 /* ── wordcoin-leaderboard 分发 ─────────────────────────────────────────── */
 const sent = []

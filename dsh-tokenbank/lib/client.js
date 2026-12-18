@@ -29,8 +29,6 @@ window.__ModuleLoader__.load({
       title: 'TokenBank',
       openPortal: '打开完整门户',
       openSite: '打开官网',
-      promoTag: '分享拿偷啃',
-      promoTitle: '分享赚TOKEN',
       messagesTitle: '消息列表',
       messagesEmpty: '暂无消息',
       messagesBack: '返回列表',
@@ -56,19 +54,6 @@ window.__ModuleLoader__.load({
       feedbackSuccessDesc: '我们已收到你的反馈，会尽快跟进处理。',
       feedbackFailed: '提交失败，请稍后重试。',
       feedbackTooFrequent: '提交太频繁了，请稍后再试。',
-      promoRule1: '1. 每个账号都有专属推广链接，好友通过链接注册即成功推广',
-      promoRule2: '2. 每成功推广 1 位新用户，奖励 $2 直接入账户余额，上不封顶',
-      promoRule3: '3. 推广奖励可用于对话消耗抵扣，与余额同规则使用',
-      promoLinkLabel: '专属推广链接',
-      promoCopy: '复制文案',
-      promoCopied: '已复制',
-      promoCopyFailed: '复制失败，请手动复制',
-      promoLoginHint: '登录 TokenBank 后即可获取你的专属推广链接',
-      promoGoLogin: '去登录',
-      promoViewRecords: '查看推广记录',
-      promoStatReferrals: '累计推广用户',
-      promoStatReward: '累计推广奖励',
-      promoShareText: '全网疯传的TokenBank，免费TOKEN量大够饱！闲置TOKEN也能托管给AI变现～ 领取免费TOKEN 👉 {link}',
       addFreeModels: '获取免费模型',
       getModels: '获取模型',
       freeModelsTip: '免费使用主流收费模型，点击后自动获取。',
@@ -83,14 +68,8 @@ window.__ModuleLoader__.load({
       depositManage: '托管',
       depositGuide: '已打开模型设置,点卡片上的「一键托管」即可把 API Key 托管到 TokenBank',
       depositManageTip: '把你的 API Key 托管到 TokenBank，临时额度自动转移为永久额度保留使用。适用于周重置快到了还没用完等情况。',
-      checkin: '签到',
-      checkinDone: '已签到',
-      checkinOk: '签到成功',
-      checkinStreak: '已连签 {n} 天',
-      checkinGain: '+0.10',
       rechargePay: '立即获得TOKEN',
       rechargeDone: '充值成功,余额已到账',
-      gainSuffix: '签到奖励',
       rechargePending: '尚未检测到支付结果,如已完成支付请稍后重试或刷新',
       orderTooManyPending: '待支付订单过多，请先完成支付或等订单过期后再试',
       orderCreateTooFrequent: '下单太频繁，请稍等一分钟再试',
@@ -112,7 +91,6 @@ window.__ModuleLoader__.load({
       balance: '余额',
       totalEarned: '累计收益',
       totalSpent: '累计消费',
-      pendingUnlock: '注册奖励 {amount} 待解锁：托管的 Key 首次调用成功后自动到账；首次托管赠送暂不自动失效',
       depositCount: '托管密钥',
       loginTab: '登录',
       loginTitle: '登录 TokenBank',
@@ -312,8 +290,6 @@ window.__ModuleLoader__.load({
       title: 'TokenBank',
       openPortal: 'Open full portal',
       openSite: 'Open website',
-      promoTag: 'Share TOKEN',
-      promoTitle: 'Share & Earn TOKEN',
       messagesTitle: 'Messages',
       messagesEmpty: 'No messages yet',
       messagesBack: 'Back to list',
@@ -339,19 +315,6 @@ window.__ModuleLoader__.load({
       feedbackSuccessDesc: "We've received it and will follow up soon.",
       feedbackFailed: 'Submission failed. Please try again later.',
       feedbackTooFrequent: 'Too many submissions. Please try again later.',
-      promoRule1: '1. Every account gets a referral link — a friend signing up through it counts as your referral',
-      promoRule2: '2. Earn $2 per new user, credited straight to your balance, no cap',
-      promoRule3: '3. Referral rewards work like regular balance for AI usage',
-      promoLinkLabel: 'Your referral link',
-      promoCopy: 'Copy message',
-      promoCopied: 'Copied',
-      promoCopyFailed: 'Copy failed — please copy manually',
-      promoLoginHint: 'Sign in to TokenBank to get your referral link',
-      promoGoLogin: 'Sign in',
-      promoViewRecords: 'View referral records',
-      promoStatReferrals: 'Total referrals',
-      promoStatReward: 'Total rewards',
-      promoShareText: 'TokenBank is going viral — tons of free TOKEN! Idle TOKEN can even be hosted to earn from AI 👉 {link}',
       addFreeModels: 'Get free models',
       getModels: 'Get models',
       freeModelsTip: 'Use paid-tier models for free — one click links them, and every TokenBank model in the list is available.',
@@ -366,11 +329,6 @@ window.__ModuleLoader__.load({
       depositManage: 'Manage keys',
       depositGuide: 'Model settings opened — click "Manage keys" on a provider card to deposit your key',
       depositManageTip: 'Deposit your API key into TokenBank — remaining temporary quota transfers to permanent credit. Useful when the weekly reset is near.',
-      checkin: 'Check in',
-      checkinDone: 'Checked in',
-      checkinOk: 'Check-in success',
-      checkinStreak: '{n}-day streak',
-      checkinGain: '+0.10',
       rechargePay: 'Pay',
       rechargeDone: 'Recharge successful',
       rechargePending: 'No payment detected yet; if you already paid, retry or refresh later',
@@ -394,7 +352,6 @@ window.__ModuleLoader__.load({
       balance: 'Balance',
       totalEarned: 'Total earned',
       totalSpent: 'Total spent',
-      pendingUnlock: '{amount} signup bonus locked — unlocks once a deposited key completes its first successful call; the first-hosting bonus does not auto-expire',
       depositCount: 'Deposited keys',
       loginTab: 'Sign in',
       loginTitle: 'Sign in to TokenBank',
@@ -703,7 +660,7 @@ window.__ModuleLoader__.load({
 
     var runtimeCtx = null // apply() 注入,overlay 里 addProviderToModels 用
     var tbStore = {
-      state: { authOpen: false, authMode: 'login', lowBalanceSeq: 0 , notify: null, loggedIn: null, isMember: null, memberPaidBalanceNanoUSD: null, tradingOpen: false, tradeView: null, leaderboardEnabled: null, meName: '', meAvatar: '', promoOpen: false, messagesOpen: false, unreadCount: 0},
+      state: { authOpen: false, authMode: 'login', lowBalanceSeq: 0 , notify: null, loggedIn: null, isMember: null, memberPaidBalanceNanoUSD: null, tradingOpen: false, tradeView: null, leaderboardEnabled: null, meName: '', meAvatar: '', messagesOpen: false, unreadCount: 0},
       listeners: [],
       get: function () { return tbStore.state },
       subscribe: function (fn) {
@@ -775,7 +732,7 @@ window.__ModuleLoader__.load({
       var loggedIn = snap.loggedIn
       var bal = data && data.account && typeof data.account.balance_nano_usd === 'number'
         ? '$' + (data.account.balance_nano_usd / 1e9).toFixed(2) : null
-      // 点击入口按钮:打开账户弹窗(消息入口移到账户弹窗用户名行右侧的信箱图标)
+      // 点击入口按钮:打开账户弹窗(站内信入口在弹窗标题行右上角)
       var handleClick = function (e) {
         onClick(e)
       }
@@ -1519,7 +1476,7 @@ window.__ModuleLoader__.load({
       return text.length > 60 ? text.slice(0, 60) + '…' : text
     }
 
-    /** 账户弹窗用户名行右侧的信箱入口:信箱图标 + 未读角标(>99 显示 99+),
+    /** 账户弹窗标题行右上角的站内信入口:信箱图标 + 未读角标(>99 显示 99+),
      * 挂载时拉一次未读数;点击打开消息列表弹窗。 */
     function MessagesButton() {
       // 未读数放在全局 store:详情页标已读时本地减 1,弹窗关闭时再与服务端对账
@@ -1637,7 +1594,7 @@ window.__ModuleLoader__.load({
     }
 
     /** 消息列表弹窗:分页查看全部消息(含已读,时间倒序);点某封进详情并标记已读。
-     * 材质与 PromoOverlay 一致;正文复用 renderNotificationBody 的 <a> 白名单渲染。 */
+     * 材质与其他弹层一致;正文复用 renderNotificationBody 的 <a> 白名单渲染。 */
     function MessagesOverlay() {
       var snap = useTbStore()
       var items = React.useState([])
@@ -2118,105 +2075,6 @@ window.__ModuleLoader__.load({
             h('div', { style: { marginBottom: 6 } }, pageT('depositIntro5')),
             h('div', { style: { textAlign: 'right' } },
               h('a', { href: (snap.portalUrl || 'https://bank.skillpie.cn') + '/', target: '_blank', rel: 'noreferrer', style: { color: '#ff4f1f', textDecoration: 'none', fontWeight: 600 } }, pageT('learnMore')))),
-        ),
-      )
-    }
-
-    /* ── 推广赚$弹窗(材质与 DepositOverlay 一致):推广规则/链接/复制文案 ── */
-
-    function PromoOverlay() {
-      var snap = useTbStore()
-      var summary = React.useState(null) // {ref_code, reward_nano_usd, total_referrals, total_reward_nano_usd}
-      var needLogin = React.useState(false)
-      var err = React.useState('')
-      var copied = React.useState(false)
-      React.useEffect(function () {
-        if (!snap.promoOpen) return
-        summary[1](null); err[1](''); copied[1](false); needLogin[1](false)
-        api('promo-summary').then(function (res) {
-          summary[1](res && res.summary)
-        }).catch(function (e) {
-          // 未登录(requireLive 抛 'not logged in')/其他错误:未登录给登录引导
-          var msg = String((e && e.message) || e)
-          if (/not logged|login|auth|unauthorized|identity/i.test(msg)) needLogin[1](true)
-          else err[1](msg)
-        })
-      }, [snap.promoOpen])
-      if (!snap.promoOpen || !runtimeCtx) return null
-      var close = function () { tbStore.set({ promoOpen: false }) }
-      var portal = (snap.portalUrl || 'https://bank.skillpie.cn').replace(/\/+$/, '')
-      var data = summary[0]
-      var link = data && data.ref_code ? portal + '/i/' + data.ref_code : ''
-      var shareText = link ? pageT('promoShareText').replace('{link}', link) : ''
-      var copy = async function () {
-        try {
-          await navigator.clipboard.writeText(shareText)
-          copied[1](true)
-          setTimeout(function () { copied[1](false) }, 2000)
-        } catch (e) {
-          // 剪贴板不可用时兜底:选中文本让用户手动复制
-          var input = document.getElementById('tb-promo-link-input')
-          if (input && input.select) input.select()
-        }
-      }
-      var ruleStyle = { fontSize: 12, lineHeight: 1.8, color: 'var(--dsw-alias-label-secondary, #888)' }
-      return h('div', { style: { position: 'fixed', inset: 0, zIndex: 2100 } },
-        h('div', { style: { position: 'fixed', inset: 0, zIndex: -1, background: 'rgba(0,0,0,0.35)' }, onClick: close }),
-        h('div', {
-          style: {
-            position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
-            width: 420, maxWidth: 'calc(100vw - 24px)', maxHeight: '80vh', overflow: 'auto',
-            background: 'var(--dsw-menu-surface-fill)', backdropFilter: 'var(--dsw-menu-backdrop-filter)',
-            WebkitBackdropFilter: 'var(--dsw-menu-backdrop-filter)',
-            color: 'var(--dsw-alias-label-primary)',
-            borderRadius: 'var(--dsw-radius-md, 10px)', padding: 16,
-            border: '1px solid var(--dsw-alias-border-l1)',
-            boxShadow: 'var(--dsw-elevation-prominent)',
-          },
-          onClick: function (e) { e.stopPropagation() },
-        },
-          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 } },
-            h('span', { style: { fontWeight: 700, fontSize: 14 } }, pageT('promoTitle')),
-            h('button', { type: 'button', style: { border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 16, lineHeight: 1, color: 'var(--dsw-alias-label-secondary, #888)', padding: 2 }, onClick: close }, '✕')),
-          // 推广规则
-          h('div', { style: { marginBottom: 12 } },
-            h('div', { style: ruleStyle }, pageT('promoRule1')),
-            h('div', { style: ruleStyle }, pageT('promoRule2')),
-            h('div', { style: ruleStyle }, pageT('promoRule3'))),
-          err[0] ? h('div', { style: { fontSize: 12, color: '#d54941', marginBottom: 8 } }, err[0]) : null,
-          needLogin[0] ? h('div', { style: { marginBottom: 10 } },
-            h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #888)', marginBottom: 8 } }, pageT('promoLoginHint')),
-            h('button', {
-              type: 'button',
-              style: Object.assign({}, primaryButtonStyle, { justifyContent: 'center', width: '100%' }),
-              onClick: function () { tbStore.set({ promoOpen: false, authOpen: true, authMode: 'login' }) },
-            }, pageT('promoGoLogin'))) : null,
-          // 推广链接 + 复制文案(未登录/加载中占位)
-          h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #888)', marginBottom: 4 } }, pageT('promoLinkLabel')),
-          h('div', { style: { display: 'flex', gap: 8, alignItems: 'stretch' } },
-            h('input', {
-              id: 'tb-promo-link-input', type: 'text', readOnly: true,
-              value: link || '…',
-              style: { flex: 1, minWidth: 0, boxSizing: 'border-box', padding: '7px 9px', fontSize: 12, borderRadius: 8, border: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-layer-1, #f7f7f8)', color: 'inherit', fontFamily: 'monospace' },
-            }),
-            h('button', {
-              type: 'button', disabled: !link,
-              style: Object.assign({}, primaryButtonStyle, { flex: 'none', height: 'auto', minHeight: 30, opacity: link ? 1 : 0.5 }),
-              onClick: copy,
-            }, copied[0] ? pageT('promoCopied') : pageT('promoCopy'))),
-          // 登录态补充数据 + 门户推广记录入口
-          data && link ? h('div', { style: { display: 'flex', gap: 8, marginTop: 10 } },
-            h('div', { style: { flex: 1, border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 10, background: 'var(--dsw-alias-bg-layer-1)', padding: '8px 10px' } },
-              h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #888)' } }, pageT('promoStatReferrals')),
-              h('div', { style: { fontSize: 15, fontWeight: 700, marginTop: 2 } }, String(data.total_referrals || 0))),
-            h('div', { style: { flex: 1, border: '1px solid var(--dsw-alias-border-l1)', borderRadius: 10, background: 'var(--dsw-alias-bg-layer-1)', padding: '8px 10px' } },
-              h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #888)' } }, pageT('promoStatReward')),
-              h('div', { style: { fontSize: 15, fontWeight: 700, marginTop: 2, color: '#ff4f1f' } }, '$' + ((Number(data.total_reward_nano_usd) || 0) / 1e9).toFixed(2))),
-          ) : null,
-          data && link ? h('a', {
-            href: portal + '/promo', target: '_blank', rel: 'noreferrer',
-            style: { display: 'block', textAlign: 'right', marginTop: 10, fontSize: 12, color: '#ff4f1f', textDecoration: 'none', fontWeight: 600 },
-          }, pageT('promoViewRecords')) : null,
         ),
       )
     }
@@ -3176,9 +3034,7 @@ window.__ModuleLoader__.load({
       var snap = useTbStore()
       var st = React.useState(null)
       var innerToast = React.useState(null)
-      var checkinFlash = React.useState(null) // 签到成功闪现文案(复用获取免费模型按钮样式,2s 回原样)
       var balanceGain = React.useState(null) // { amount } 余额旁 +$x 浮现动画,8s 自动消失
-      var checkin = React.useState({ busy: false, done: false })
       React.useEffect(function () {
       }, [snap.authOpen])
       React.useEffect(function () {
@@ -3187,16 +3043,7 @@ window.__ModuleLoader__.load({
         api('status').then(function (data) {
           if (!stopped) { st[1](data); tbStore.set({ loggedIn: Boolean(data.loggedIn), portalUrl: data.portalUrl }) }
         }).catch(function () {})
-        var pull = function () {
-          api('checkin-status').then(function (res) {
-            var ci = res && res.checkin
-            if (!stopped && ci && ci.enabled && ci.checked_today) checkin[1]({ busy: false, done: true })
-            else if (!stopped && ci && ci.enabled) checkin[1]({ busy: false, done: false })
-          }).catch(function () {})
-        }
-        pull()
-        var timer = setInterval(pull, 60000)
-        return function () { stopped = true; clearInterval(timer) }
+        return function () { stopped = true }
       }, [snap.authOpen])
       // 模型目录不再后台轮询:点模型菜单里的「模型」行进入列表时立即同步(见 apply 里的 onModelTriggerClick)
       var close = function () { tbStore.set({ authOpen: false, startRecharge: false }) }
@@ -3256,13 +3103,7 @@ window.__ModuleLoader__.load({
               'aria-label': 'TokenBank',
             }, h('span', { className: 'tb-wordmark', style: { fontFamily: "'Frizon','FrizonLocal',sans-serif", fontSize: 17, fontWeight: 400, letterSpacing: 0.5, lineHeight: 1, color: '#111111', position: 'relative', top: -1, left: -1 } }, 'TOKENBANK')),
             h('span', { style: { flex: 1 } }),
-            // 「分享拿偷啃」小标签靠右:打开推广弹窗(原右上角退出按钮已移除)
-            h('button', {
-              type: 'button',
-              title: pageT('promoTitle'), 'aria-label': pageT('promoTitle'),
-              style: { display: 'inline-flex', alignItems: 'center', height: 18, padding: '0 5px', position: 'relative', top: 0, borderRadius: 5, border: 'none', cursor: 'pointer', background: 'rgba(255,79,31,0.10)', color: '#ff4f1f', fontSize: 10, fontWeight: 700, lineHeight: 1, whiteSpace: 'nowrap' },
-              onClick: function () { tbStore.set({ authOpen: false, promoOpen: true }) },
-            }, pageT('promoTag')),
+            h(MessagesButton, null),
           ),
           data && data.loggedIn
             ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
@@ -3271,8 +3112,6 @@ window.__ModuleLoader__.load({
                     name: (data.user && (data.user.display_name || data.user.name)) || '',
                     email: data.email || '',
                   }),
-                  // 用户名右侧原为邮箱展示,换成信箱入口(未读角标,点击弹消息列表)
-                  h(MessagesButton, null),
                 ),
 
                                 h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
@@ -3288,7 +3127,7 @@ window.__ModuleLoader__.load({
                       },
                     }, '+' + balanceGain[0].amount) : null),
                   h('span', { style: { display: 'inline-flex', gap: 6 } },
-                                        // 签到完成后按钮原位变成「交易」:点击打开全局交易弹窗(百万词元)
+                    // 点击打开全局交易弹窗(百万词元)
                     data && data.loggedIn ? h('button', {
                       type: 'button', 'aria-label': pageT('depositManageTip'),
                       style: Object.assign({}, buttonStyle, { height: 26, padding: '0 12px', fontSize: 12, borderColor: 'var(--dsw-alias-border-l2, #c9ccd1)', marginLeft: 'auto' }),
@@ -3296,59 +3135,15 @@ window.__ModuleLoader__.load({
                         tbStore.set({ authOpen: false, depositOpen: true })
                       },
                     }, pageT('depositManage')) : null,
-                    checkin[0].done
-                      ? h('button', {
-                          type: 'button',
-                          style: Object.assign({}, primaryButtonStyle, { height: 26, padding: '0 12px', fontSize: 12, justifyContent: 'center' }),
-                          // 打开交易弹窗时重置排行榜入口:上次探测到 enabled:false 只在本次会话内生效
-                          onClick: function () { tbStore.set({ authOpen: false, tradingOpen: true, tradeView: null, leaderboardEnabled: null, meName: (data.user && (data.user.display_name || data.user.name)) || '', meAvatar: (data.user && data.user.avatar_url) || '' }) },
-                        }, pageT('trade'))
-                      : h('button', {
-                      type: 'button', disabled: checkin[0].busy,
-                      style: Object.assign({}, primaryButtonStyle, { height: 26, padding: '0 12px', fontSize: 12, justifyContent: 'center', marginLeft: 'auto' }),
-                      // 充值面板长驻,按钮固定为「签到」;签到后禁用(文案不改)
-                      onClick: (!checkin[0].done) ? async function () {
-                        if (checkin[0].busy) return
-                        checkin[1](Object.assign({}, checkin[0], { busy: true }))
-                        try {
-                          var res = await api('checkin-do')
-                          var ci = res && res.checkin || {}
-                          checkin[1]({ busy: false, done: Boolean(ci.checked_today) })
-                          if (ci.checked_today) {
-                            var before = data.account && typeof data.account.balance_nano_usd === 'number' ? data.account.balance_nano_usd : null
-                            var fresh = await api('status').catch(function () { return null })
-                            var gain = null
-                            if (fresh && fresh.account && typeof fresh.account.balance_nano_usd === 'number') {
-                              st[1](fresh); tbStore.set({ loggedIn: Boolean(fresh.loggedIn), portalUrl: fresh.portalUrl })
-                              if (before != null && fresh.account.balance_nano_usd > before) gain = ((fresh.account.balance_nano_usd - before) / 1e9).toFixed(2)
-                            }
-                            balanceGain[1]({ amount: gain || '0.10', ts: Date.now() })
-                            window.setTimeout(function () { balanceGain[1](null) }, 8000)
-                            var streakText = ci.streak > 1 ? '（' + pageT('checkinStreak').replace('{n}', String(ci.streak)) + '）' : ''
-                            tbStore.set({ notify: { kind: 'success', title: pageT('checkinOk') + streakText, detail: '' } })
-                          }
-                        } catch (e9) {
-                          checkin[1](Object.assign({}, checkin[0], { busy: false }))
-                          innerToast[1]({ text: String(e9.message || e9), error: true })
-                        }
-                      } : undefined,
-                    }, checkin[0].busy ? pageT('checkin') + '…' : pageT('checkin')),
+                    h('button', {
+                      type: 'button',
+                      style: Object.assign({}, primaryButtonStyle, { height: 26, padding: '0 12px', fontSize: 12, justifyContent: 'center' }),
+                      // 打开交易弹窗时重置排行榜入口:上次探测到 enabled:false 只在本次会话内生效
+                      onClick: function () { tbStore.set({ authOpen: false, tradingOpen: true, tradeView: null, leaderboardEnabled: null, meName: (data.user && (data.user.display_name || data.user.name)) || '', meAvatar: (data.user && data.user.avatar_url) || '' }) },
+                    }, pageT('trade')),
 
                   ),
                 ),
-        // 注册解锁奖励提示：$2 待解锁，点击打开托管面板（托管 Key 首次调用成功即可解锁）
-                data.account && Number(data.account.pending_unlock_nano_usd) > 0
-                  ? h('button', {
-                      type: 'button',
-                      style: {
-                        display: 'block', width: '100%', textAlign: 'left', margin: 0,
-                        padding: '7px 9px', borderRadius: 8, fontSize: 12, lineHeight: 1.5,
-                        color: '#b8860b', background: 'rgba(255,193,7,0.12)',
-                        border: 'none', cursor: 'pointer',
-                      },
-                      onClick: function () { tbStore.set({ authOpen: false, depositOpen: true }) },
-                    }, pageT('pendingUnlock').replace('{amount}', '$' + (Number(data.account.pending_unlock_nano_usd) / 1e9).toFixed(2)))
-                  : null,
                 h(InlineRecharge, {
                   onPaid: async function () {
                     var before = data.account && typeof data.account.balance_nano_usd === 'number' ? data.account.balance_nano_usd : null
@@ -3387,21 +3182,7 @@ window.__ModuleLoader__.load({
                       }, 80)
                     },
                   }, pageT('goSwitch')) : null,
-                ) : (checkinFlash[0] ? h('button', {
-                      type: 'button', tabIndex: -1,
-                      style: Object.assign({}, primaryButtonStyle, { justifyContent: 'center', cursor: checkinFlash[0].models ? 'pointer' : 'default', opacity: 0.9 }),
-                      onClick: checkinFlash[0].models ? function () {
-                        checkinFlash[1](null)
-                        tbStore.set({ authOpen: false })
-                        window.setTimeout(function () {
-                          var triggers = document.querySelectorAll('button[aria-haspopup="menu"]')
-                          for (var q = 0; q < triggers.length; q++) {
-                            var lb = triggers[q].getAttribute('aria-label') || ''
-                            if (/选择模型|Select model/.test(lb)) { triggers[q].click(); return }
-                          }
-                        }, 80)
-                      } : undefined,
-                    }, checkinFlash[0].text) : null),
+                ) : null,
               )
             // 未登录分支已在上方以居中登录弹窗返回，这里只剩已登录的账户内容
             : null,
@@ -4290,11 +4071,6 @@ window.__ModuleLoader__.load({
             id: 'dsh-tokenbank-messages',
             locale: NS,
           }, MessagesOverlay)
-          ctx.slots.register({
-            name: 'shell.overlay',
-            id: 'dsh-tokenbank-promo',
-            locale: NS,
-          }, PromoOverlay)
           return ctx.slots.register({
             name: 'shell.overlay',
             id: 'dsh-tokenbank-deposit',

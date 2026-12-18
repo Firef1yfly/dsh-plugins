@@ -665,6 +665,7 @@ window.__ModuleLoader__.load({
     let overlayTarget = null
     let starGuideOpen = false
     let starPromptSeenMemory = false
+    let starGuideTimer = null
     const overlayListeners = new Set()
     const notifyOverlay = () => { for (const listener of [...overlayListeners]) { try { listener() } catch { /* 一个坏了不拖累别人 */ } } }
     const openSkillOverlay = (skill) => { overlayTarget = skill; notifyOverlay() }
@@ -675,16 +676,23 @@ window.__ModuleLoader__.load({
       try { return localStorage.getItem(STORAGE_STAR_SEEN) === '1' } catch { return false }
     }
     const openStarGuide = () => {
+      if (starGuideTimer) { clearTimeout(starGuideTimer); starGuideTimer = null }
       starPromptSeenMemory = true
       try { localStorage.setItem(STORAGE_STAR_SEEN, '1') } catch { /* 存不了就只记本次页面 */ }
       starGuideOpen = true
       notifyOverlay()
     }
     const closeStarGuide = () => { starGuideOpen = false; notifyOverlay() }
-    // 安装前已有至少 1 个技能(不是首次安装)且没自动弹过 → 弹一次 Star 引导
+    // 安装前已有至少 1 个技能(不是首次安装)且没自动弹过 → 延迟 2 秒弹一次 Star 引导(先让用户看到安装成功)
+    const STAR_GUIDE_DELAY_MS = 2000
     const maybeAutoOpenStarGuide = (result, installedCountBefore) => {
       if (result?.status !== 'installed' || installedCountBefore < 1 || starPromptSeen()) return
-      openStarGuide()
+      if (starGuideTimer) clearTimeout(starGuideTimer)
+      starGuideTimer = setTimeout(() => {
+        starGuideTimer = null
+        if (starPromptSeen() || starGuideOpen) return
+        openStarGuide()
+      }, STAR_GUIDE_DELAY_MS)
     }
 
     /** 调宿主 API:失败统一抛带 code 的 Error(NETWORK / UNAUTHORIZED / NEED_PURCHASE / DOWNLOAD_LIMITED …)。 */
@@ -791,6 +799,12 @@ window.__ModuleLoader__.load({
 .dsh-skillpie-wallet{display:inline-flex;align-items:center;gap:2px;flex:none;padding:2px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px}
 .dsh-skillpie-wallet-btn{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border:1px solid var(--dsw-alias-state-warn-label);border-radius:999px;background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label);cursor:pointer;font:inherit;font-size:12px;line-height:1;transition:background .2s ease}
 .dsh-skillpie-wallet-btn:hover{background:var(--dsw-alias-state-warn-secondary)}
+/* 会员按钮高光掠过:周期性从左到右扫一道高光,深色主题改用亮琥珀;减少动态偏好下不播 */
+.dsh-skillpie-wallet-btn--member{position:relative;overflow:hidden;background:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-static-neutral-00)}
+.dsh-skillpie-wallet-btn--member:hover{background:var(--dsw-alias-state-warn-label);border-color:var(--dsw-alias-state-warn-label)}
+.dsh-skillpie-wallet-btn--member::after{content:'';position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;background:linear-gradient(110deg,transparent 0%,color-mix(in srgb,var(--dsw-static-neutral-00) 75%,transparent) 50%,transparent 100%);transform:translateX(-140%) skewX(-20deg);animation:dsh-skillpie-wallet-sheen 4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.dsh-skillpie-wallet-btn--member::after,.dsh-skillpie-member-buy::after{animation:none;display:none}}
+@keyframes dsh-skillpie-wallet-sheen{0%,55%{transform:translateX(-140%) skewX(-20deg)}85%,100%{transform:translateX(320%) skewX(-20deg)}}
 .dsh-skillpie-wallet-btn--points{border:0;background:transparent;color:var(--dsw-alias-label-primary);font-weight:600;cursor:default}
 .dsh-skillpie-wallet-btn--points.dsh-skillpie-wallet-btn--live{cursor:pointer;transition:background .2s ease}
 @media (hover:hover){.dsh-skillpie-wallet-btn--points.dsh-skillpie-wallet-btn--live:hover{background:var(--dsw-alias-interactive-bg-hover)}}
@@ -871,7 +885,8 @@ window.__ModuleLoader__.load({
 .dsh-skillpie-member-limited{padding:1px 6px;border-radius:8px;background:var(--dsw-alias-state-error-tertiary);color:var(--dsw-alias-state-error-primary);font-size:11px;line-height:16px;font-weight:600}
 .dsh-skillpie-member-price{font-size:18px;line-height:24px;font-weight:700;color:var(--dsw-alias-label-primary)}
 .dsh-skillpie-member-price>small{font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}
-.dsh-skillpie-member-buy{margin-top:6px;padding:6px 14px;border:0;border-radius:8px;background:var(--dsh-skillpie-tier-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:13px;line-height:18px;font-weight:600;cursor:pointer;white-space:nowrap}
+.dsh-skillpie-member-buy{position:relative;overflow:hidden;margin-top:6px;padding:6px 14px;border:0;border-radius:8px;background:var(--dsh-skillpie-tier-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:13px;line-height:18px;font-weight:600;cursor:pointer;white-space:nowrap}
+.dsh-skillpie-member-buy::after{content:'';position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;background:linear-gradient(110deg,transparent 0%,color-mix(in srgb,var(--dsw-static-neutral-00) 75%,transparent) 50%,transparent 100%);transform:translateX(-140%) skewX(-20deg);animation:dsh-skillpie-wallet-sheen 4s ease-in-out infinite}
 .dsh-skillpie-member-buy:hover:not(:disabled){opacity:.9}
 .dsh-skillpie-member-buy:disabled{cursor:not-allowed;opacity:.55}
 .dsh-skillpie-member-countdown{margin-bottom:2px;font-size:13px;line-height:20px;font-weight:600;text-align:center;color:var(--dsw-alias-state-error-primary)}
@@ -2141,7 +2156,6 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
       const [unlock, setUnlock] = useState(null)
       const dialogRef = useRef(null)
       const installedCountRef = useRef(null)
-      const starAfterDoneRef = useRef(false)
       // 聚焦对话框;Esc 关闭
       useEffect(() => {
         dialogRef.current?.focus()
@@ -2163,16 +2177,10 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           .catch(() => { if (!cancelled) installedCountRef.current = -1 })
         return () => { cancelled = true }
       }, [target.normalizedName])
-      // 装好停一拍再自动关,让用户看到「安装成功」
+      // 装好停一拍再自动关,让用户看到「安装成功」(Star 引导会延迟 2 秒在浮层里自己弹)
       useEffect(() => {
         if (!done) return undefined
-        const timer = setTimeout(() => {
-          const shouldStar = starAfterDoneRef.current && !starPromptSeen()
-          starAfterDoneRef.current = false
-          onClose()
-          // 等快捷弹窗关掉再弹 Star 引导,避免两个弹窗叠在一起
-          if (shouldStar) openStarGuide()
-        }, 1400)
+        const timer = setTimeout(() => { onClose() }, 1400)
         return () => clearTimeout(timer)
       }, [done, onClose])
 
@@ -2188,7 +2196,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           }
           const data = await api('install', { name: target.normalizedName })
           installedNamesPromise = null // 名单变了,斜杠候选下次重取
-          if (data.result?.status === 'installed' && installedCountRef.current >= 1 && !starPromptSeen()) starAfterDoneRef.current = true
+          maybeAutoOpenStarGuide(data.result, installedCountRef.current)
           setDone(true)
         } catch (failure) {
           if (failure.code === 'NEED_PURCHASE') {
@@ -2206,7 +2214,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           skill: unlock,
           user,
           onClose: () => setUnlock(null),
-          onDone: (data) => { setUnlock(null); installedNamesPromise = null; if (data.result?.status === 'installed' && installedCountRef.current >= 1 && !starPromptSeen()) starAfterDoneRef.current = true; setDone(true) },
+          onDone: (data) => { setUnlock(null); installedNamesPromise = null; maybeAutoOpenStarGuide(data.result, installedCountRef.current); setDone(true) },
           onRefresh: () => { api('me').then((data) => setUser(data.user ? data : null)).catch(() => {}) },
           onNeedLogin: () => { setUnlock(null); setError(T('quickNeedLogin')) },
           onOpenPay: () => { setUnlock(null); setError(T('quickPayInTab')) },
@@ -2376,7 +2384,7 @@ body[data-ds-dark-theme] .dsh-skillpie-menu{--dsw-elevation-stroke-color:var(--d
           onClick: handleCheckIn,
         }, checkingIn ? SPINNER : ICON_CALENDAR, h('span', null, T('checkIn'))),
         h('div', { className: 'dsh-skillpie-wallet', role: 'group', 'aria-label': T('walletLabel') },
-          h('button', { type: 'button', className: 'dsh-skillpie-wallet-btn', title: T('memberTitle'), onClick: () => onOpenPay('member') }, ICON_CROWN, h('span', null, T('member'))),
+          h('button', { type: 'button', className: 'dsh-skillpie-wallet-btn dsh-skillpie-wallet-btn--member', title: T('memberTitle'), onClick: () => onOpenPay('member') }, ICON_CROWN, h('span', null, T('member'))),
           h('button', {
             type: 'button',
             className: `dsh-skillpie-wallet-btn dsh-skillpie-wallet-btn--points${points !== null ? ' dsh-skillpie-wallet-btn--live' : ''}`,

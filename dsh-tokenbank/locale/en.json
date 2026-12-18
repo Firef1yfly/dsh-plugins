@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "TokenBank Free Models",
-    "description": "DSH free-model plugin: Use free models in one click, auto-updated with zero config; register for a free API key with a $5 credit (signup credit valid for 14 days; first-hosting and recharge bonuses do not auto-expire); token trading, daily check-in, share-to-earn tokens, and credential deposits (idle temporary quota converts to permanent balance). TokenBank website: https://bank.skillpie.cn."
+    "description": "DSH free-model plugin: Use free models in one click, auto-updated with zero config; register for a free API key, token trading, and credential deposits (idle temporary quota converts to permanent balance). TokenBank website: https://bank.skillpie.cn."
   },
   "probeFailed": "This API key does not work upstream",
   "probeInconclusive": "Upstream probe inconclusive; deposited anyway",
@@ -39,10 +39,6 @@
   "rechargeCancel": "Cancel",
   "goSwitch": "Switch now",
   "depositManageTip": "One-click deposit: host your API key credentials on TokenBank to convert temporary quota into permanent balance. Useful when: 1. The weekly reset is close and quota remains unused — sell it to the platform for permanent balance (like a bank deposit) 2. Cross-provider calls — convert to TokenBank balance and switch to the model providers TokenBank offers 3. Deposited API keys are called by the platform first, earning deposit interest into your balance (like a bank loan) 4. When your TokenBank balance runs short, your own API key is withdrawn and used directly 5. TokenBank routes automatically, so you no longer need to switch models frequently due to insufficient usage",
-  "checkin": "Check in",
-  "checkinDone": "Checked in",
-  "checkinOk": "Check-in success",
-  "checkinStreak": "{n}-day streak",
   "meta.detail": "docs/DETAIL.md",
   "depositCase1": "1. The weekly reset is close and quota remains unused — sell it to the platform for permanent balance (like a bank deposit)",
   "depositCase2": "2. Cross-provider calls — convert to TokenBank balance and switch to the model providers TokenBank offers",

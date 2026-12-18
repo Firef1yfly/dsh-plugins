@@ -625,8 +625,11 @@ assert.ok(buttonNamed(tree, '201'), '账户区的积分余额刷新为购后的 
 {
   const OverlayHostForStar = registered.find((row) => row.id === 'dsh-skillpie-overlay').Component
   let secondOverlay = await frame(OverlayHostForStar)
+  assert.equal(findAll(secondOverlay, (n) => hasClass(n, 'dsh-skillpie-star-dialog')).length, 0, '安装第二个技能后先不立刻弹 Star 引导')
+  await new Promise((resolve) => setTimeout(resolve, 2100))
+  secondOverlay = await frame(OverlayHostForStar)
   const starDialog = findAll(secondOverlay, (n) => hasClass(n, 'dsh-skillpie-star-dialog'))[0]
-  assert.ok(starDialog, '安装第二个技能后自动弹 Star 引导')
+  assert.ok(starDialog, '安装第二个技能 2 秒后自动弹 Star 引导')
   assert.ok(textOf(starDialog).includes('给技能派点个 Star'), '自动弹出的引导标题')
   findAll(starDialog, (n) => hasClass(n, 'dsh-skillpie-star-close'))[0].props.onClick()
   secondOverlay = await frame(OverlayHostForStar)
