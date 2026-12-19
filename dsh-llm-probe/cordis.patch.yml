@@ -1,0 +1,6 @@
+# dsh-llm-probe bundle patch.
+# Single dual-role row: apply() registers /llm-probe (host command), and the
+# module loader boots the client half (Settings → LLM Probe page).
+- insert:
+    - id: dsh-llm-probe
+      name: 'dsh-llm-probe'

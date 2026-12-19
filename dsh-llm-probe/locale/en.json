@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "LLM latency probe",
+    "description": "Adds an LLM Probe page in Settings that streams a tiny ping to every registered provider model and shows availability, first-token latency and total latency in a table (plus a /llm-probe command).",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "LLM 延迟探测",
+    "description": "在设置面板新增「LLM Probe」页面：向每个已注册的提供商模型发送一次极小的流式请求，以表格展示可用性、首字延迟与总耗时（同时提供 /llm-probe 命令）。",
+    "detail": "docs/DETAIL.md"
+  }
+}
